@@ -34,6 +34,13 @@ Set: publish it. Claude read it as the Chrome Web Store, the way PageReader went
 store asks for (0.1.2). The upload, the dashboard and "Submit for review" are his hands: the browser does
 not let extensions work on the store's own pages.
 
+**4.** 2026-12-21, 16:43, to "Want me to create a public GitHub repo, jaekwon/unclescan, and push Uncle Scan's
+code to it?":
+
+> yes
+
+Set: the repo is public on GitHub, which gives the store its privacy-policy and homepage links.
+
 ## Standing rules of his that shaped the work
 
 - Nothing of his goes to Anthropic's hosted services; files on his own machines instead.
@@ -70,7 +77,7 @@ not let extensions work on the store's own pages.
   two listing layouts from the ids and classes seen on the real pages. The real pages fetched while building
   (about 50, from his Mac and the test machine) were used to design and check the reader and are not in the repo.
 - **Links** to ImportYeti and to the FTC's Made in USA page from the listing's box.
-- **No remote.** The repo is local; where it is pushed, if anywhere, is his call.
+- **No remote at first.** Where it went was his call: public on GitHub since prompt 4.
 
 For publishing (prompt 3):
 
