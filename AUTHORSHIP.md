@@ -4,8 +4,9 @@ Uncle Scan exists because Jae Kwon asked how to find only goods that are actuall
 said a browser extension or APIs were fine if needed. The want, and the leave to build, are his.
 
 Everything in this repo was written by Claude (Anthropic's model, run through Claude Code as Jae's assistant)
-in one session on 2026-12-20 (Pacific), at that one prompt. Commits name Claude in a `Co-Authored-By` line.
-This file is the record of who did what: his prompt verbatim, what it set, and what Claude decided on its own.
+in one session on 2026-12-20 and 21 (Pacific), at the prompts below. Commits name Claude in a `Co-Authored-By`
+line. This file is the record of who did what: his prompts verbatim, what each set, and what Claude decided on
+its own.
 
 ## Jae's prompts, verbatim, in order (times in UTC)
 
@@ -24,6 +25,14 @@ leave to build a browser extension or use APIs if that is what it takes.
 Set: nothing by name. It showed a fault: with every result hidden the page was simply empty, and the bar said
 "none say made in USA" when only titles had been read, which reads as "none are made in the USA". Claude
 changed the bar's wording and added the message above the results with its three ways on (0.1.1).
+
+**3.** 2026-12-21, 16:19:
+
+> help me publish this browser extension
+
+Set: publish it. Claude read it as the Chrome Web Store, the way PageReader went, and prepared everything the
+store asks for (0.1.2). The upload, the dashboard and "Submit for review" are his hands: the browser does
+not let extensions work on the store's own pages.
 
 ## Standing rules of his that shaped the work
 
@@ -62,6 +71,20 @@ changed the bar's wording and added the message above the results with its three
   (about 50, from his Mac and the test machine) were used to design and check the reader and are not in the repo.
 - **Links** to ImportYeti and to the FTC's Made in USA page from the listing's box.
 - **No remote.** The repo is local; where it is pushed, if anywhere, is his call.
+
+For publishing (prompt 3):
+
+- **The license** is his PageReader license unchanged but for the name and the address: the GNO Network GPL
+  v6 with the strong attribution term ("built on Uncle Scan"). For PageReader he had said "Gno GPL with
+  strong attribution"; Claude took that as his choice for his extensions.
+- **The icon's colors** went from Amazon's navy and orange to the flag's blue and white, so the icon borrows
+  no one's brand; the 128 picture got the store's 16-pixel margin.
+- **The store pictures** show the real extension on a demo shop (the stand-in store, dressed up, with
+  made-up goods and a note saying so), not Amazon's own pages: Claude does not drive Amazon any more, and
+  made-up goods let no real brand be labelled in an advertisement.
+- **The privacy answers** declare website content and web history, though nothing leaves the browser:
+  Google's user data FAQ says data kept only on the device must be declared too.
+- **The privacy policy** gives GitHub issues as the contact, not an email address.
 
 ## Not done, and said so
 

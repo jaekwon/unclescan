@@ -77,9 +77,11 @@ bar, switches the popup's setting off and does not try again by itself.
 
 It runs on `https://www.amazon.com/*` only, asks for no permission but storage, and talks to no server but
 amazon.com. What it remembers (verdicts, sellers' countries, your setting) stays in this browser; "Forget
-them" in the popup deletes it.
+them" in the popup deletes it. The full policy is [PRIVACY.md](PRIVACY.md).
 
 ## Install (Brave or Chrome)
+
+From the Chrome Web Store, once it is listed there. Or from this folder:
 
 1. Open `brave://extensions` and switch on **Developer mode**.
 2. **Load unpacked**, and pick this repo's `extension` folder (or drag the folder onto the page).
@@ -103,3 +105,12 @@ from the folder, so do not move it; after a change, press the reload arrow on th
 - `extension/extract.js`: takes a listing's own words out of Amazon's page (not those of the ads around it).
 - `extension/content.js`: the labels, the bar, the box, the memory, the background reading.
 - `extension/popup.*`: the settings.
+- `store/`: the Chrome Web Store listing: every field's text in `listing.md`, and the pictures, which
+  `make store` draws from the real extension on a demo shop (`tools/store.js`). `make zip` makes the package.
+
+## License
+
+Copyright (C) 2026 Jae Kwon. Free software under the GNO Network General Public License, version 6 or later,
+with a strong attribution term: a work built on Uncle Scan must show "built on Uncle Scan" with links to this
+repository and to the Chrome Web Store listing. The terms are in [LICENSE.md](LICENSE.md); the license is at
+<https://gno.land/license>. No warranty.
