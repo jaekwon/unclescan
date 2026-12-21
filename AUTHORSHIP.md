@@ -17,6 +17,14 @@ This file is the record of who did what: his prompt verbatim, what it set, and w
 Set: the goal (only items actually made in the USA, with "actually" read as distrust of sellers' claims), and
 leave to build a browser extension or use APIs if that is what it takes.
 
+**2.** 2026-12-21, 05:39, after his first search with it:
+
+> i can't find any precision scale. none are made in the USA?
+
+Set: nothing by name. It showed a fault: with every result hidden the page was simply empty, and the bar said
+"none say made in USA" when only titles had been read, which reads as "none are made in the USA". Claude
+changed the bar's wording and added the message above the results with its three ways on (0.1.1).
+
 ## Standing rules of his that shaped the work
 
 - Nothing of his goes to Anthropic's hosted services; files on his own machines instead.
@@ -57,8 +65,8 @@ leave to build a browser extension or use APIs if that is what it takes.
 
 ## Not done, and said so
 
-- It was not installed in his browser (loading an unpacked extension takes his hand) and has not been seen
-  running in his Brave or on a signed-in Amazon session.
+- He loaded it into his Brave himself on 2026-12-20 (his own command and his own drag). Claude has not seen
+  it running there or on a signed-in Amazon session; what is known of it there is what he reports.
 - The final build was not run against Amazon itself: after the notice above, only the stand-in store and the
   pages already saved were used. The first build's run on Amazon did label a real page of 48 results.
 - Reading buyers' reviews was never seen working: the saved pages carry no reviews (Amazon loads them later).

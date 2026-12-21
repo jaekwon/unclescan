@@ -31,7 +31,9 @@ it only sounds like a claim:
   title alone, and their label says so ("Title says made in USA", drawn dashed). The bar at the foot of the
   page switches between **USA only**, **+ USA in part** and **Show all**, counts what is shown, and brings the
   hidden ones back, dimmed, at a click. A click on a label shows what was read. Ad strips between the results
-  are hidden while a filter is on.
+  are hidden while a filter is on. When a filter hides every result, a message where the results were says
+  so and says why ("none of their titles says made in USA" is not "none is made in USA"), and offers the ways
+  on: show them with their labels, search again with "made in usa", or read them all.
 - **A listing you open.** A box under the title gives the verdict and every line it rests on, with links to
   the brand's import records (ImportYeti), the FTC's Made in USA cases, and a search for US-made ones. The
   verdict is remembered for 30 days, so that listing's result is fully labelled from then on.

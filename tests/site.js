@@ -86,13 +86,17 @@ function card(l, i) {
   return `<div role="listitem" data-asin="${l.asin}" data-index="${i + 2}" data-component-type="s-search-result" class="s-result-item s-asin"><div class="sg-col-inner">${title}<span class="a-price">$9.99</span></div></div>`
 }
 
+// A search for "scale" finds only goods that say nothing of the USA (as a real one did on 2026-12-20).
+const SAYS_NOTHING = ["B0TESTHED1", "B0TESTIMP1", "B0TESTCAM1", "B0TESTWEA1", "B0TESTSIM1"]
+
 function resultsPage(q) {
+  const found = /scale/i.test(q) ? LISTINGS.filter(l => SAYS_NOTHING.includes(l.asin)) : LISTINGS
   return `<!doctype html><html><head><meta charset="utf-8"><title>Amazon.com : ${esc(q)}</title></head><body>
 <div id="search"><div class="s-main-slot s-result-list s-search-results sg-row">
 <div class="s-result-item s-widget" id="results-header" data-component-type="s-messaging-widget-results-header"><h2>Results</h2><span>Check each product page for other buying options.</span></div>
 <div class="s-result-item s-widget AdHolder" id="ad-strip"><a href="/dp/B0TESTADS1">Sponsored: Thermal alpaca socks</a></div>
 <div role="listitem" data-asin="" data-component-type="s-search-result" class="s-result-item"></div>
-${LISTINGS.map(card).join("\n")}
+${found.map(card).join("\n")}
 <div class="s-result-item s-widget" id="pager"><div class="s-pagination-container"><a href="/s?k=${encodeURIComponent(q)}&amp;page=2">Next</a></div></div>
 </div></div></body></html>`
 }

@@ -131,3 +131,33 @@
 .unclescan-bar .unclescan-read { border: 1px solid #5b6b80; border-radius: 6px; }
 .unclescan-bar .unclescan-note { flex-basis: 100%; color: #ffd9a8; }
 #unclescan-seller { margin: 0 0 10px; font-weight: 700; }
+
+/* every result hidden: the reason, where the results were */
+.unclescan-empty {
+  box-sizing: border-box;
+  max-width: 900px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #d5d9d9;
+  border-left: 5px solid #232f3e;
+  border-radius: 6px;
+  background: #f7fafa;
+  color: #0f1111;
+  font: 400 14px/1.45 "Amazon Ember", Arial, sans-serif;
+}
+.unclescan-empty b { font-weight: 700; }
+.unclescan-empty .unclescan-ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.unclescan-empty .unclescan-way {
+  all: unset;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid #888c8c;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f1111;
+  font: 400 13px/1.4 "Amazon Ember", Arial, sans-serif;
+  cursor: pointer;
+}
+.unclescan-empty .unclescan-way:hover { background: #f0f2f2; }
+.unclescan-empty .unclescan-way:focus-visible { outline: 2px solid #007185; outline-offset: 1px; }
+.unclescan-empty a.unclescan-way { color: #007185; }

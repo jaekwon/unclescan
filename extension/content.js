@@ -259,6 +259,39 @@
     }
     for (const extra of extras()) extra.classList.toggle("unclescan-out", mode != "all" && !reveal)
     drawBar(n)
+    drawEmpty(n)
+  }
+
+  // Every result hidden: say so where the results were, say why, and offer the ways on.
+  // (An empty page with the reason only in the bar read as "none are made in the USA".)
+  let empty = null
+  function drawEmpty(n) {
+    const wanted = mode != "all" && !reveal && n.all > 0 && n.shown == 0
+    const slot = wanted ? document.querySelector(".s-main-slot, .s-result-list") : null
+    if (!slot) { if (empty) { empty.remove(); empty = null } return }
+    const unopened = n.all - n.read
+    const k = new URL(location.href).searchParams.get("k") || ""
+    const sig = [mode, n.all, unopened, n.queued, k].join("|")
+    if (empty && empty.__sig == sig && empty.isConnected) return
+    if (empty) empty.remove()
+    empty = el("div", "unclescan-empty")
+    empty.id = "unclescan-empty"
+    empty.__sig = sig
+    empty.append(el("b", null, "Uncle Scan hid all " + n.all + " results on this page."), el("span", null, unopened
+      ? " None of their titles says made in USA, and for " + unopened + " of them the title is all it has read. One made here may not say so in its title."
+      : " It has read every one of them, and none says made in USA."))
+    const ways = el("div", "unclescan-ways")
+    ways.append(button("unclescan-way", "Show all " + n.all + " with their labels", () => { reveal = true; paint() }))
+    if (k && !/made in (the )?usa/i.test(k)) {
+      const next = new URL("/s", location.origin)
+      next.searchParams.set("k", k + " made in usa")
+      const a = el("a", "unclescan-way", "Search \u201C" + k + " made in usa\u201D \u2192")
+      a.href = next.href
+      ways.append(a)
+    }
+    if (unopened && !n.queued) ways.append(button("unclescan-way", "Read all " + unopened + " unread", () => readAll(), RISK))
+    empty.append(ways)
+    slot.before(empty)
   }
 
   function drawBar(n) {
@@ -279,7 +312,10 @@
     if (n.titleUsa) parts.push(n.titleUsa + " by title alone")
     if (mode != "strict" && n.part + n.titlePart) parts.push(n.part + n.titlePart + " in part")
     if (mode == "all" && n.foreign) parts.push(n.foreign + " imported")
-    let text = (mode == "all" ? n.all + " listings" : "Showing " + n.shown + " of " + n.all) + (parts.length ? ": " + parts.join(", ") : mode == "all" ? "" : ": none say made in USA")
+    // Nothing passes: say what was read. An unopened listing has only had its title read.
+    const unopened = n.all - n.read
+    const none = unopened ? "no title says made in USA \u00B7 " + unopened + " not opened yet" : "none says made in USA"
+    let text = (mode == "all" ? n.all + " listings" : "Showing " + n.shown + " of " + n.all) + (parts.length ? ": " + parts.join(", ") : mode == "all" ? "" : ": " + none)
     if (n.queued) text = "reading " + n.read + " of " + n.all + " \u00B7 " + text
     if (n.failed) text += " \u00B7 " + n.failed + " could not be read"
     bar.querySelector(".unclescan-stats").textContent = text

@@ -23,11 +23,40 @@ function check(name, ok, detail) {
   const shownOf = s => s.cards.filter(c => c.shown).map(c => c.asin).sort()
   const until = (page, fn, ms) => waitFor(async () => { const s = await state(page); return fn(s) ? s : null }, ms)
   try {
+    // ---- a search where no result says made in USA (Jae, 2026-12-20: "i can't find any precision scale. none are made in the USA?") ----
+    const none = await browser.newPage()
+    await none.goto(site.origin + "/s?k=precision+scale")
+    let got = await waitFor(() => none.evaluate(() => { const e = document.querySelector("#unclescan-empty"); return e ? e.innerText.replace(/\s+/g, " ") : null }))
+    check("when every result is hidden, the page says so where the results were, and why",
+      got.ok && got.value.includes("Uncle Scan hid all 5 results on this page.") && got.value.includes("None of their titles says made in USA") && got.value.includes("for 5 of them the title is all it has read"), got.value)
+    let s = await state(none)
+    check("the bar no longer says that none are made in USA", s.bar == "Showing 0 of 5: no title says made in USA \u00B7 5 not opened yet", s.bar)
+    await shot(none, "results-none-say-usa")
+    check("the message sits above the results, not in them", await none.evaluate(() => document.querySelector("#unclescan-empty").nextElementSibling == document.querySelector(".s-main-slot")))
+    const ways = await none.evaluate(() => [...document.querySelectorAll("#unclescan-empty .unclescan-way")].map(w => ({text: w.textContent, href: w.getAttribute("href"), title: w.title})))
+    check("it offers three ways on: show them, search again with made in usa, read them all",
+      ways.length == 3 && ways[0].text == "Show all 5 with their labels" && /k=precision\+scale\+made\+in\+usa/.test(ways[1].href || "") && ways[2].text == "Read all 5 unread" && /Conditions of Use/.test(ways[2].title), ways)
+    await none.evaluate(() => document.querySelector("#unclescan-empty button").click())
+    got = await until(none, x => x.reveal == "hide them again")
+    s = got.value || await state(none)
+    check("Show all brings every result back, dimmed and labelled, and the message goes",
+      got.ok && s.cards.length == 5 && s.cards.every(c => c.shown && c.dim && c.badge) && await none.evaluate(() => !document.querySelector("#unclescan-empty")), s.cards.map(c => [c.asin, c.shown, c.dim, c.badge]))
+    await none.click("#unclescan-bar .unclescan-reveal")
+    got = await waitFor(() => none.evaluate(() => !!document.querySelector("#unclescan-empty")))
+    check("hiding them again brings the message back", got.ok)
+    await none.click('#unclescan-bar [data-mode="all"]')
+    got = await until(none, x => x.mode == "all")
+    check("with Show all the message is not needed", got.ok && await none.evaluate(() => !document.querySelector("#unclescan-empty")) && got.value.cards.every(c => c.shown && !c.dim))
+    await none.click('#unclescan-bar [data-mode="strict"]')
+    await until(none, x => x.mode == "strict")
+    check("none of it asked the store for anything", site.asked.filter(a => a.background).length == 0, site.asked.filter(a => a.background))
+    await none.close()
+
     // ---- a page of results, nothing read yet ----
     const results = await browser.newPage()
     await results.goto(site.origin + "/s?k=skillet")
-    let got = await until(results, s => s.bar && s.cards.length == N && s.cards.every(c => c.badge))
-    let s = got.value || await state(results)
+    got = await until(results, s => s.bar && s.cards.length == N && s.cards.every(c => c.badge))
+    s = got.value || await state(results)
     check("the bar is up and every result carries a label", got.ok, s)
     await sleep(1500)
     check("by default nothing is asked of the store behind the shopper's back", background().length == 0, background())
