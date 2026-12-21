@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Uncle Scan",
+  "version": "0.1.0",
+  "description": "On Amazon, shows only the listings that say they are made in the USA, and what each one really says about where it is made.",
+  "icons": {"16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png"},
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.amazon.com/*"],
+      "js": ["origin.js", "extract.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Uncle Scan",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; connect-src 'none'"
+  }
+}

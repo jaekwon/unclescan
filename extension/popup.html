@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Uncle Scan</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1>&#x1F1FA;&#x1F1F8; Uncle Scan</h1>
+<p class="lead">On Amazon's search pages, show:</p>
+<div class="modes" id="modes">
+  <button type="button" data-mode="strict"><b>USA only</b><span>listings that say &ldquo;made in USA&rdquo; and nothing against it</span></button>
+  <button type="button" data-mode="lenient"><b>+ USA in part</b><span>also &ldquo;assembled in USA&rdquo;, &ldquo;with imported materials&rdquo;</span></button>
+  <button type="button" data-mode="all"><b>Show all</b><span>hide nothing, label everything</span></button>
+</div>
+<label class="auto"><input type="checkbox" id="auto"> <span><b>Read every result in the background</b>
+Off: results are judged by their titles and by listings you have opened; nothing is asked of Amazon behind your back.
+On: each result's page is fetched, one at a time, without your sign-in. Amazon's Conditions of Use forbid automated tools, and it may answer with a robot check; Uncle Scan then stops and switches this off.</span></label>
+<p class="said" id="said"></p>
+
+<h2>What the labels mean</h2>
+<ul class="legend">
+  <li><i class="usa"></i><b>Says made in USA</b> the seller's own unqualified claim; by FTC rule that means all or virtually all</li>
+  <li><i class="qualified"></i><b>USA in part</b> one step named (assembled, sewn, printed) or imported materials admitted</li>
+  <li><i class="mixed"></i><b>Says USA, but&hellip;</b> the listing contradicts itself, or the seller or maker is registered abroad</li>
+  <li><i class="foreign"></i><b>Imported</b> says so, or names another country; &ldquo;likely&rdquo; when only the maker's address says so</li>
+  <li><i class="unstated"></i><b>Origin not stated</b> nothing, or only &ldquo;Designed in California&rdquo;, or Amazon's &ldquo;Made in the USA or Imported&rdquo;</li>
+</ul>
+
+<p class="kept"><span id="kept">&hellip;</span> <button type="button" id="forget">Forget them</button></p>
+<p class="fine">It reads what the seller wrote and where the seller is registered. It cannot see the factory. It talks to no one but amazon.com, and what it learns stays in this browser.</p>
+<script src="popup.js"></script>
+</body>
+</html>

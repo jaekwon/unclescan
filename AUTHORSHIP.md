@@ -1,0 +1,65 @@
+# Authorship: what came from Jae, what came from Claude
+
+Uncle Scan exists because Jae Kwon asked how to find only goods that are actually manufactured in the USA, and
+said a browser extension or APIs were fine if needed. The want, and the leave to build, are his.
+
+Everything in this repo was written by Claude (Anthropic's model, run through Claude Code as Jae's assistant)
+in one session on 2026-12-20 (Pacific), at that one prompt. Commits name Claude in a `Co-Authored-By` line.
+This file is the record of who did what: his prompt verbatim, what it set, and what Claude decided on its own.
+
+## Jae's prompts, verbatim, in order (times in UTC)
+
+**1.** 2026-12-21, 00:56:
+
+> how do i only find items that are actually manufactured in the USA? if need be make a browser extension or use
+> APIs or something.
+
+Set: the goal (only items actually made in the USA, with "actually" read as distrust of sellers' claims), and
+leave to build a browser extension or use APIs if that is what it takes.
+
+## Standing rules of his that shaped the work
+
+- Nothing of his goes to Anthropic's hosted services; files on his own machines instead.
+- No Python: the extension is JavaScript because a browser extension must be, the glue is `sh` and `awk`.
+- Tests and browsers run on a test machine, never on his Mac.
+- His tools keep what they learn on his machines and reach out as little as possible (the PageReader rule:
+  "nothing leaves the browser").
+- A button of his always works, does its whole job, and shows its effect where he clicked.
+- Check a name before adding it to a page (every class and id here starts with `unclescan-`).
+- A repo Claude works in gets this file.
+
+## What Claude decided on its own
+
+- **A browser extension, for Amazon first.** His earlier sessions show Amazon is where he shops. APIs were
+  set aside for this part: Amazon offers its product data to affiliates and sellers, not to shoppers.
+- **The name** "Uncle Scan" and the icon. A working name; his to change.
+- **What counts as a claim.** The tiers in `extension/origin.js` (plain claim, claim with something taken back,
+  one step named, hedge, American-sounding words, imported, maker or seller abroad) and the rule for mixing
+  them: a statement that takes something back beats a plain claim, a contradiction is shown and not resolved.
+  A US state or a short list of US cities counts as a US place; "Georgia" alone does not.
+- **Three settings**, with "USA only" as the default: USA only, + USA in part, Show all.
+- **The seller's registered country as evidence against a claim**, read from Amazon's seller page.
+- **Buyers' reviews are shown beside the verdict and never change it.**
+- **Reading only pages he opens, by default.** The first build read every result in the background. In a test
+  on Amazon itself (from the test machine, signed out) a browser that had read 56 listings in a minute was
+  shown "Continued access by an unauthorized AI agent violates Amazon's Conditions of Use, to which our
+  customers have agreed." Claude stopped all automated access to Amazon, did not work around the notice, and
+  rebuilt the extension so that background reading happens only at his press or with a setting he turns on,
+  stops at the first robot check, and never retries by itself. Whether to use it is left to him.
+- **Background requests go without his sign-in** (`credentials: "omit"`), so they are not written into his
+  account's browsing history.
+- **Memory:** verdicts 30 days, sellers 90 days, at most about 3000 listings.
+- **Tests against a stand-in store**, not against saved copies of Amazon's pages: `tests/site.js` rebuilds the
+  two listing layouts from the ids and classes seen on the real pages. The real pages fetched while building
+  (about 50, from his Mac and the test machine) were used to design and check the reader and are not in the repo.
+- **Links** to ImportYeti and to the FTC's Made in USA page from the listing's box.
+- **No remote.** The repo is local; where it is pushed, if anywhere, is his call.
+
+## Not done, and said so
+
+- It was not installed in his browser (loading an unpacked extension takes his hand) and has not been seen
+  running in his Brave or on a signed-in Amazon session.
+- The final build was not run against Amazon itself: after the notice above, only the stand-in store and the
+  pages already saved were used. The first build's run on Amazon did label a real page of 48 results.
+- Reading buyers' reviews was never seen working: the saved pages carry no reviews (Amazon loads them later).
+- Other stores (Walmart, eBay, Etsy, Target, Home Depot) are not covered.
