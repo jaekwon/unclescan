@@ -68,7 +68,7 @@ test("a search result judged by its title alone says so", () => {
   const t = O.judgeTitle("Lodge Cast Iron Skillet, Made in USA")
   assert.equal(t.verdict, "usa"); assert.equal(t.label, "Title says made in USA"); assert.equal(t.titleOnly, true)
   assert.equal(O.judgeTitle("Flashlight, Assembled in USA").label, "Title says USA in part")
-  assert.equal(O.judgeTitle("iPhone Charger Fast Charging 2Pack").label, "Title does not say")
+  assert.equal(O.judgeTitle("iPhone Charger Fast Charging 2Pack").label, "Not checked yet")
   assert.equal(O.judgeTitle("Alpaca Socks, Made in Peru").label, "Made in Peru")
   assert.equal(O.judgeTitle("Socks, Made in the USA or Imported").verdict, "unstated")
 })

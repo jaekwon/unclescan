@@ -7,15 +7,16 @@
 </head>
 <body>
 <h1>&#x1F1FA;&#x1F1F8; Uncle Scan</h1>
-<p class="lead">On Amazon's search pages, show:</p>
+<p class="lead">On Amazon&rsquo;s search pages, show:</p>
 <div class="modes" id="modes">
   <button type="button" data-mode="strict"><b>USA only</b><span>listings that say &ldquo;made in USA&rdquo; and nothing against it</span></button>
   <button type="button" data-mode="lenient"><b>+ USA in part</b><span>also &ldquo;assembled in USA&rdquo;, &ldquo;with imported materials&rdquo;</span></button>
   <button type="button" data-mode="all"><b>Show all</b><span>hide nothing, label everything</span></button>
 </div>
-<label class="auto"><input type="checkbox" id="auto"> <span><b>Read every result in the background</b>
-Off: results are judged by their titles and by listings you have opened; nothing is asked of Amazon behind your back.
-On: each result's page is fetched, one at a time, without your sign-in. Amazon's Conditions of Use forbid automated tools, and it may answer with a robot check; Uncle Scan then stops and switches this off.</span></label>
+<p class="fine">Results nobody has checked yet stay on the page until they are.</p>
+<label class="auto"><input type="checkbox" id="auto"> <span><b>Check every search page by itself</b>
+Off: Uncle Scan reads titles and the listings you open; the rest waits for &ldquo;check all&rdquo; in the bar on the page.
+On: every result&rsquo;s listing is opened for you in the background, one at a time, without your sign-in. Amazon&rsquo;s Conditions of Use forbid automated tools; if it answers with a robot check, Uncle Scan stops and switches this off.</span></label>
 <p class="said" id="said"></p>
 
 <h2>What the labels mean</h2>

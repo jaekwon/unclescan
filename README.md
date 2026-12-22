@@ -1,6 +1,6 @@
 # Uncle Scan
 
-A browser extension for Amazon. On a page of search results it shows only the listings that say they are made
+A browser extension for Amazon. It checks the results of a search and keeps only the listings that say they are made
 in the USA. On a listing's own page it shows, line by line, what the listing says about where it is made and
 what speaks against it.
 
@@ -27,13 +27,15 @@ it only sounds like a claim:
 
 ## What it does
 
-- **A page of results.** Every result gets a label. Results Uncle Scan has not read yet are judged by their
-  title alone, and their label says so ("Title says made in USA", drawn dashed). The bar at the foot of the
-  page switches between **USA only**, **+ USA in part** and **Show all**, counts what is shown, and brings the
-  hidden ones back, dimmed, at a click. A click on a label shows what was read. Ad strips between the results
-  are hidden while a filter is on. When a filter hides every result, a message where the results were says
-  so and says why ("none of their titles says made in USA" is not "none is made in USA"), and offers the ways
-  on: show them with their labels, search again with "made in usa", or read them all.
+- **A page of results.** Every result gets a label. Amazon's page says nothing about origin and a title
+  hardly ever does (none of 120 on 12 recorded result pages), so most start as "Not checked yet" and stay
+  on the page: no filter hides what nobody has read. **check all**, in the bar at the foot, opens each listing
+  for you and the ones that do not pass go, one by one; **always** beside it does that on every search page.
+  The bar switches between **USA only**, **+ USA in part** and **Show all**, counts what each result says, and
+  brings the hidden ones back, dimmed, at a click. A click on a label shows what was read. While a filter is
+  on, what Uncle Scan has not judged is put away: ad strips, carousels, video ads, the recommendations at the
+  foot, and the "More results" headings between them. When no result passes, a message where the results were
+  says so with the count, and offers to show them or to search again with "made in usa".
 - **A listing you open.** A box under the title gives the verdict and every line it rests on, with links to
   the brand's import records (ImportYeti), the FTC's Made in USA cases, and a search for US-made ones. The
   verdict is remembered for 30 days, so that listing's result is fully labelled from then on.
@@ -62,16 +64,18 @@ the seller's registered country, and none that could be called verified.
 
 By default Uncle Scan makes no request of its own. It reads the pages you open, nothing else.
 
-It can also read every result on a page for you: the bar's **read all** button, or "Read every result in the
-background" in the popup. It then asks amazon.com for each result's page, one at a time, at least 400 ms
-apart, without your sign-in (so it is not written into your browsing history), and for the seller's page of
-each listing that claims USA.
+It can also check every result on a page for you: **check all** in the bar, or **always** beside it (in the
+popup: "Check every search page by itself"). It then asks amazon.com for each unread result's page, one at a
+time, at least 400 ms apart, without your sign-in (so it is not written into your browsing history), and for
+the seller's page of each listing that claims USA. It works from the top of the window down, and only while
+you look at the tab.
 
 Amazon's Conditions of Use forbid automated tools on its site. While this was being built, a test browser
 that had read 56 listings in a minute was shown: "Continued access by an unauthorized AI agent violates
-Amazon's Conditions of Use, to which our customers have agreed." Whether to use background reading on your
-own account is yours to decide. If Amazon answers with a robot check, Uncle Scan stops at once, says so in the
-bar, switches the popup's setting off and does not try again by itself.
+Amazon's Conditions of Use, to which our customers have agreed." Whether to use this on your own account is
+yours to decide. If Amazon answers with a robot check or that notice, Uncle Scan stops at once, says so in the
+bar, switches "always" off and does not try again by itself. It also stops when three answers in a row are no
+listings. A listing it could not read stays on the page, marked so.
 
 ## Privacy
 
@@ -81,7 +85,7 @@ them" in the popup deletes it. The full policy is [PRIVACY.md](PRIVACY.md).
 
 ## Install (Brave or Chrome)
 
-From the Chrome Web Store, once it is listed there. Or from this folder:
+From the [Chrome Web Store](https://chromewebstore.google.com/detail/uncle-scan/ooihdahmbglgdcfmlpjimgimpjhmedjg). Or from this folder:
 
 1. Open `brave://extensions` and switch on **Developer mode**.
 2. **Load unpacked**, and pick this repo's `extension` folder (or drag the folder onto the page).
@@ -95,9 +99,10 @@ from the folder, so do not move it; after a change, press the reload arrow on th
 
 - `tests/origin.test.js`: what the reader makes of listing text, much of it taken from real listings.
 - `tests/e2e.js`: the extension in a real Chrome against `tests/site.js`, a stand-in store on the same
-  machine built with the ids and classes of Amazon's two listing layouts. It checks, among other things, that
-  nothing is requested in the background by default, that background reading goes one request at a time
-  without cookies, and that a robot check stops it for good. No request leaves the machine.
+  machine built with the ids and classes of Amazon's result pages and its two listing layouts. Five parts run
+  at the same time, each with its own store and browser. They check, among other things, that nothing unread
+  is hidden, that nothing is requested by default, that checking goes one request at a time without cookies,
+  and that a robot check stops it for good. No request leaves the machine.
 
 ## Files
 

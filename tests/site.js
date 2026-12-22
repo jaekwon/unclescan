@@ -89,25 +89,59 @@ function card(l, i) {
 // A search for "scale" finds only goods that say nothing of the USA (as a real one did on 2026-12-20).
 const SAYS_NOTHING = ["B0TESTHED1", "B0TESTIMP1", "B0TESTCAM1", "B0TESTWEA1", "B0TESTSIM1"]
 
+// What Amazon sets around the results, as recorded result pages of 2022 to 2026 have it: ad slots above and
+// below the list, "More results" as a heading of its own (sometimes two in a row), carousels, page links,
+// help. Guessed here: a heading with nothing under it, a video ad without a link, strips that load late, and
+// the recommendations at the foot.
+const wide = (id, kind, inner, cls = "") => `<div data-asin="" id="${id}" class="a-section a-spacing-none s-result-item s-flex-full-width s-widget s-widget-spacing-large ${cls}"><div cel_widget_id="MAIN-${kind}" class="s-widget-container celwidget slot=MAIN">${inner}</div></div>`
+const heading = (id, text, more = "") => wide(id, "MESSAGING", `<span data-component-type="s-messaging-widget-results-header" class="rush-component"><div class="a-section s-messaging-widget-results-header"><div class="s-no-outline"><h2>${text}</h2></div>${more}</div></span><span data-component-type="s-messaging-widget-results-header-accessibility-header" class="rush-component"><div role="list"></div></span>`)
+const goods = '<ol><li><a href="/dp/B0TESTADS1">Thermal alpaca socks</a></li><li><a href="/dp/B0TESTADS2">Flag socks</a></li></ol>'
+
 function resultsPage(q) {
   const found = /scale/i.test(q) ? LISTINGS.filter(l => SAYS_NOTHING.includes(l.asin)) : LISTINGS
   return `<!doctype html><html><head><meta charset="utf-8"><title>Amazon.com : ${esc(q)}</title></head><body>
-<div id="search"><div class="s-main-slot s-result-list s-search-results sg-row">
-<div class="s-result-item s-widget" id="results-header" data-component-type="s-messaging-widget-results-header"><h2>Results</h2><span>Check each product page for other buying options.</span></div>
-<div class="s-result-item s-widget AdHolder" id="ad-strip"><a href="/dp/B0TESTADS1">Sponsored: Thermal alpaca socks</a></div>
+<div id="search">
+<span data-component-type="s-result-info-bar" class="rush-component"><div id="info-bar">${found.length} results for "${esc(q)}"</div></span>
+<div id="s-refinements"><a href="/s?k=${encodeURIComponent(q)}&amp;rh=brand">Brand</a></div>
+<span data-component-type="s-top-slot" class="rush-component"><div id="top-ad"><h2>Sponsored</h2><a href="/sspa/click?url=/dp/B0TESTADS1">Thermal alpaca socks</a></div></span>
+<span data-component-type="s-search-results" class="rush-component"><div class="s-result-list s-search-results sg-row"><div class="s-border-top-overlap"></div></div>
+<div class="s-main-slot s-result-list s-search-results sg-row">
+${heading("results-header", "Results", "<span>Check each product page for other buying options.</span>")}
+${wide("ad-strip", "SPONSORED_BRANDS", '<a href="/dp/B0TESTADS1">Sponsored: Thermal alpaca socks</a>', "AdHolder")}
 <div role="listitem" data-asin="" data-component-type="s-search-result" class="s-result-item"></div>
-${found.map(card).join("\n")}
-<div class="s-result-item s-widget" id="pager"><div class="s-pagination-container"><a href="/s?k=${encodeURIComponent(q)}&amp;page=2">Next</a></div></div>
-</div></div></body></html>`
+${found.slice(0, 2).map(card).join("\n")}
+${wide("carousel", "FEATURED_ASINS_LIST", `<span data-component-type="s-searchgrid-carousel"><h2>Customers frequently viewed</h2>${goods}</span>`)}
+${heading("more-1", "More results")}
+${heading("more-2", "More results")}
+${found.slice(2).map((l, i) => card(l, i + 2)).join("\n")}
+<div class="s-widget" id="video-ad" data-component-type="s-impression-logger" data-asin="B0VIDEO001"><h2>Video</h2><video></video></div>
+${heading("more-3", "MORE RESULTS")}
+${wide("related", "TEXT_REFORMULATION", '<h2>Related searches</h2><a href="/s?k=iron+skillet">iron skillet</a>')}
+${wide("pager", "PAGINATION", `<div class="s-pagination-container"><a href="/s?k=${encodeURIComponent(q)}&amp;page=2">Next</a></div>`)}
+${wide("help", "FEEDBACK", '<h2>Need help?</h2><a href="/gp/help">Visit the help section</a>')}
+</div></span>
+<span data-component-type="s-bottom-slot" class="rush-component"></span>
+</div>
+<div id="rhf"><h2>Related to items you've viewed</h2>${goods}</div>
+<script>setTimeout(() => {
+  document.querySelector("#related").insertAdjacentHTML("beforebegin", ${JSON.stringify(wide("late-carousel", "LATE", `<h2>Trending now</h2>${goods}`))})
+  document.querySelector('[data-component-type="s-bottom-slot"]').innerHTML = ${JSON.stringify(`<div id="late-ad"><h2>Brands related to your search</h2>${goods}</div>`)}
+}, 900)</script>
+</body></html>`
 }
 
 const ROBOT = `<!doctype html><html><head><meta charset="utf-8"><title>Amazon.com</title></head><body>
 <p>Enter the characters you see below. Sorry, we just need to make sure you're not a robot.</p>
 <form method="get" action="/errors/validateCaptcha"><input name="field-keywords"><button>Continue shopping</button></form></body></html>`
 
-// Answers with {origin, asked: [{path, at, cookie, background}], robot: false, close()}.
+// The page Amazon showed a test browser on 2026-12-20, and an answer that is no listing at all.
+const NOTICE = `<!doctype html><html><head><title>Amazon.com</title></head><body><p>Continued access by an unauthorized AI agent violates Amazon's Conditions of Use, to which our customers have agreed.</p><button>Continue</button></body></html>`
+const ODD = `<!doctype html><html><head><title>Amazon.com</title></head><body><p>Watch with a trial.</p></body></html>`
+
+// Answers with {origin, asked: [{path, at, cookie, background}], answer: null|ROBOT|NOTICE|ODD, close()}: `answer` is
+// what a background request for a listing gets instead of the listing.
 function serve() {
-  const site = {asked: [], robot: false, delay: 0}
+  const site = {asked: [], answer: null, delay: 0}
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x")
     // a request the page itself made (fetch) says so; one the shopper made by opening a page is a document
@@ -118,7 +152,7 @@ function serve() {
     const dp = /\/dp\/([A-Z0-9]{10})/.exec(url.pathname)
     if (url.pathname == "/s") return send(200, resultsPage(url.searchParams.get("k") || ""))
     if (dp) {
-      if (site.robot && background) return send(200, ROBOT)
+      if (site.answer && background) return send(200, site.answer)
       const l = LISTINGS.find(x => x.asin == dp[1])
       return l && !l.gone ? send(200, listingPage(l)) : send(404, "<title>Page Not Found</title>Looking for something?")
     }
@@ -135,4 +169,4 @@ function serve() {
   }))
 }
 
-module.exports = {serve, LISTINGS, SELLERS}
+module.exports = {serve, LISTINGS, SELLERS, ROBOT, NOTICE, ODD}

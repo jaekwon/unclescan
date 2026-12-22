@@ -1,6 +1,6 @@
 # Uncle Scan Privacy Policy
 
-**Last updated:** December 21, 2026
+**Last updated:** December 22, 2026
 
 ## In short
 
@@ -21,7 +21,7 @@ In the browser's own storage for extensions (`chrome.storage.local`), on this de
 - **Listings it has read:** each one's Amazon ID, title (at most 160 characters), brand, seller ID, the
   verdict, the lines the verdict rests on, and when it was read. Kept 30 days, and at most about 3,000.
 - **Sellers whose page it has read:** each one's ID, name and country, and when. Kept 90 days.
-- **Your settings:** which filter is on, and whether background reading is on.
+- **Your settings:** which filter is on, and whether every search page is checked by itself.
 
 Nothing is synced to your Google account. "Forget them" in the popup deletes the listings and sellers;
 removing the extension deletes everything.
@@ -29,10 +29,10 @@ removing the extension deletes everything.
 ## What it asks of the network
 
 - **By default, nothing.** It reads only the pages you open yourself.
-- **If you ask it to read every result** (the "read all" button, or "Read every result in the background" in
-  the popup), it asks amazon.com for each result's listing page, and for the seller's page of listings that
-  claim USA: one at a time, over HTTPS, without your sign-in cookies. What comes back is read in your browser
-  and kept as above. Nothing goes anywhere else.
+- **If you ask it to check every result** ("check all" in the bar on a search page, or "always" beside it, which
+  is "Check every search page by itself" in the popup), it asks amazon.com for each unread result's listing
+  page, and for the seller's page of listings that claim USA: one at a time, over HTTPS, without your sign-in
+  cookies. What comes back is read in your browser and kept as above. Nothing goes anywhere else.
 - **Links in its box** (the brand's import records on ImportYeti, the FTC's Made in USA page, an Amazon search)
   open only when you click them, and carry only the brand name or search words, as any link does.
 

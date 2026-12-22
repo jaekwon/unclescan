@@ -4,7 +4,7 @@ Uncle Scan exists because Jae Kwon asked how to find only goods that are actuall
 said a browser extension or APIs were fine if needed. The want, and the leave to build, are his.
 
 Everything in this repo was written by Claude (Anthropic's model, run through Claude Code as Jae's assistant)
-in one session on 2026-12-20 and 21 (Pacific), at the prompts below. Commits name Claude in a `Co-Authored-By`
+on 2026-12-20, 21 and 22 (Pacific), at the prompts below. Commits name Claude in a `Co-Authored-By`
 line. This file is the record of who did what: his prompts verbatim, what each set, and what Claude decided on
 its own.
 
@@ -40,6 +40,15 @@ code to it?":
 > yes
 
 Set: the repo is public on GitHub, which gives the store its privacy-policy and homepage links.
+
+**5.** 2026-12-22, 22:04:
+
+> the uncle scan extension doesn't work. it filters everything out. also it still shows any "more results"
+
+Set: a filter must not empty the page, and "More results" must not be left on it. Both were Claude's faults.
+"USA only" hid every result whose title did not say made in USA, and titles do not say (none of 120 on 12
+recorded result pages). "More results" is a heading without a product link, and only strips with one were
+hidden. Changed in 0.1.3, below.
 
 ## Standing rules of his that shaped the work
 
@@ -92,6 +101,22 @@ For publishing (prompt 3):
 - **The privacy answers** declare website content and web history, though nothing leaves the browser:
   Google's user data FAQ says data kept only on the device must be declared too.
 - **The privacy policy** gives GitHub issues as the contact, not an email address.
+
+For the filter that emptied the page (prompt 5, 0.1.3):
+
+- **What nobody has read is not hidden.** It stays, marked "Not checked yet", the way he had asked another
+  filter of his to treat what it does not know.
+- **"check all" and "always" in the bar**, where he is looking, instead of a setting in the popup alone. "always"
+  stays off until ticked, for him and for everyone, because of Amazon's rules.
+- **Checking starts from the top of the window**, titles that claim USA first; a title that names another
+  country is not checked at all.
+- **"More results" goes while a filter is on**, and so do a heading with nothing under it, ad strips and
+  carousels however late they load, and the recommendations at the foot of the page.
+- **An answer that is not a listing** is "Could not be checked", never "does not say"; three in a row stop it.
+  The "unauthorized AI agent" notice counts as a robot check.
+- **Tested on recorded pages**: twelve Amazon result pages other people keep in public repositories as test
+  files (2022 to 2026, several countries) were run through the extension on the test machine. They are not in
+  this repo. Nothing was asked of Amazon.
 
 ## Not done, and said so
 

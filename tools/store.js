@@ -32,8 +32,9 @@ function dress(look, font) {
   .demo-note { margin-left: auto; font-size: 12px; color: #6b7682 }
   #search { padding: 14px 24px 90px }
   .s-main-slot { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; align-items: start }
-  #search > :not(.s-main-slot) + .s-main-slot { margin-top: 18px }
-  #results-header, #ad-strip, #pager { grid-column: 1 / -1 }
+  #unclescan-empty + .s-main-slot { margin-top: 18px }
+  .s-main-slot > .s-widget { grid-column: 1 / -1 }
+  #info-bar, #s-refinements, #top-ad, #carousel, #more-1, #more-2, #more-3, #video-ad, #late-carousel, #late-ad, #related, #help, #rhf { display: none }
   #results-header h2 { display: inline; font-size: 16px; margin: 0 8px 0 0 } #results-header span { color: #6b7682; font-size: 13px }
   #ad-strip, #ad-strip a { font-size: 12px; color: #6b7682 }
   #pager { text-align: center; font-size: 13px }
@@ -127,18 +128,21 @@ async function compose(page, file, width, height, html) {
     await sleep(300)
     const listing = await shot()
 
-    // A search for "made in usa": the filter on, then everything labelled.
+    // A search for "made in usa": everything labelled, some read and some not; then the rest checked and the filter on.
     await page.goto(site.origin + "/s?k=made+in+usa")
     let got = await waitFor(async () => { const s = await state(page); return s.bar && s.cards.length == 13 && s.cards.every(c => c.badge) && s }, 20000)
     got.ok || fail("results not labelled: " + JSON.stringify(got.value))
-    await sleep(400)
-    const usaOnly = await shot(), usaOnlyBar = got.value.bar
     await page.click('#unclescan-bar [data-mode="all"]')
     ;(await waitFor(async () => (await state(page)).mode == "all")).ok || fail("Show all did not take")
-    await sleep(400)
+    await sleep(1200)
     const all = await shot()
     await page.click('#unclescan-bar [data-mode="strict"]')
     ;(await waitFor(async () => (await state(page)).mode == "strict")).ok || fail("USA only did not come back")
+    await page.click("#unclescan-bar .unclescan-read")
+    got = await waitFor(async () => { const s = await state(page); return s.read == null && s.cards.filter(c => c.shown).length == 3 && s }, 20000)
+    got.ok || fail("not three left: " + JSON.stringify(await state(page)))
+    await sleep(400)
+    const usaOnly = await shot(), usaOnlyBar = got.value.bar
 
     // A search where no result says made in USA.
     await page.goto(site.origin + "/s?k=precision+scale")

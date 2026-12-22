@@ -44,7 +44,7 @@ async function chrome(dir = extension, {width = 1400, height = 1000, args = []} 
   const browser = await puppeteer.launch({
     headless: false, pipe: true, enableExtensions: [dir], userDataDir: profile,
     defaultViewport: {width, height},
-    args: ["--no-sandbox", `--window-size=${width},${height + 90}`, "--window-position=0,0", ...args],
+    args: ["--no-sandbox", "--disable-backgrounding-occluded-windows", `--window-size=${width},${height + 90}`, "--window-position=0,0", ...args],
   })
   return {
     browser,
@@ -61,13 +61,14 @@ const state = page => page.evaluate(() => {
   const text = e => e ? e.textContent.replace(/\s+/g, " ").trim() : null
   const bar = document.querySelector("#unclescan-bar")
   const part = cls => { const e = bar && bar.querySelector(cls); return e && !e.hidden ? text(e) : null }
-  const seen = id => { const e = document.getElementById(id); return e ? getComputedStyle(e).display != "none" : null }
+  const seen = id => { const e = document.getElementById(id); return e ? e.getClientRects().length > 0 : null }
   const cards = [...document.querySelectorAll('[data-component-type="s-search-result"][data-asin]')].filter(c => c.getAttribute("data-asin"))
   return {
     bar: part(".unclescan-stats"), reveal: part(".unclescan-reveal"), read: part(".unclescan-read"), note: part(".unclescan-note"),
     mode: bar ? ((bar.querySelector(".unclescan-on") || {}).dataset || {}).mode || null : null,
     more: bar && !bar.querySelector(".unclescan-more").hidden ? bar.querySelector(".unclescan-more").getAttribute("href") : null,
-    seen: {ad: seen("ad-strip"), pager: seen("pager"), header: seen("results-header")},
+    always: bar ? bar.querySelector(".unclescan-always input").checked : null,
+    seen: Object.fromEntries([...document.querySelectorAll("#search [id], #rhf")].filter(e => !/^unclescan/.test(e.id)).map(e => [e.id, seen(e.id)])),
     cards: cards.map(c => {
       const b = c.querySelector(":scope > .unclescan-badge")
       return {asin: c.getAttribute("data-asin"), badge: text(b),

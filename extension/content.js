@@ -1,13 +1,14 @@
 // content.js: Uncle Scan on Amazon's pages.
 //
 // By default it reads only pages the shopper opens. On a page of results it judges each result by its
-// title and by what it remembers from listings opened before, and hides what does not say "made in USA".
+// title and by what it remembers from listings opened before, and hides what is known not to say "made in
+// USA". A result nobody has read yet stays, marked "Not checked yet".
 // On a listing's own page it reads everything the listing says, shows it, and remembers the verdict.
 // On a seller's page it notes where the business is registered.
 //
 // Reading listings in the background (one request to amazon.com per result) happens only when the shopper
-// presses "read all" or has switched "auto" on. Amazon's Conditions of Use forbid automated tools; if
-// Amazon answers with a robot check, Uncle Scan stops and switches auto off. It never retries by itself.
+// presses "check all" or has ticked "always". Amazon's Conditions of Use forbid automated tools; if Amazon
+// answers with a robot check, Uncle Scan stops and unticks "always". It never retries by itself.
 ;(function () {
   "use strict"
   const O = globalThis.UncleScanOrigin, X = globalThis.UncleScanExtract
@@ -19,8 +20,8 @@
   const KEEP = {listing: 30 * DAY, seller: 90 * DAY}
   const GAP = 400 // ms between background requests, one at a time
   const MODES = [["strict", "USA only"], ["lenient", "+ USA in part"], ["all", "Show all"]]
-  const RISK = "Asks amazon.com for each result's page, one at a time, without your sign-in. " +
-    "Amazon's Conditions of Use forbid automated tools; it may answer with a robot check. Uncle Scan then stops."
+  const RISK = "Opens each unread listing for you in the background, one at a time, without your sign-in. " +
+    "Amazon's Conditions of Use forbid automated tools; if it answers with a robot check, Uncle Scan stops."
 
   // ---- what is kept between pages ----
   const mem = new Map()
@@ -48,7 +49,11 @@
 
   // ---- asking Amazon in the background (only on his press, or with auto on) ----
   class Blocked extends Error {}
+  let lastAsked = 0
   async function fetchPage(path) {
+    const wait = lastAsked + GAP - Date.now()
+    if (wait > 0) await new Promise(r => setTimeout(r, wait))
+    lastAsked = Date.now()
     const res = await fetch(path, {credentials: "omit"})
     if (res.status == 404) return null
     if (res.status == 429 || res.status == 503) throw new Blocked("Amazon answered " + res.status)
@@ -99,7 +104,7 @@
   }
   function lines(v) {
     const box = el("div", "unclescan-lines")
-    if (!v.findings.length) box.append(el("div", "unclescan-line", v.titleOnly ? "The title says nothing about where it is made. Open the listing to read the rest." : "The listing says nothing about where it is made."))
+    if (!v.findings.length) box.append(el("div", "unclescan-line", v.titleOnly ? "Its title does not say where it is made. Check all, or open the listing, to read the rest." : "The listing says nothing about where it is made."))
     for (const f of v.findings) {
       const line = el("div", "unclescan-line unclescan-t-" + f.tier)
       line.append(el("b", null, f.field + ": "), el("span", null, "\u201C" + f.quote + "\u201D"))
@@ -115,21 +120,35 @@
   // =================== a page of results ===================
   // asin -> {asin, title, cards, byTitle, rec, state: title|queued|reading|read|failed, error, first, seq}
   const items = new Map()
-  const queue = []
-  let busy = false, lastStart = 0, seq = 0, pumpTimer = 0, bar = null, stopped = ""
+  let queue = []
+  let busy = false, seq = 0, bar = null, note = "", halted = false, bad = 0
 
+  const live = item => [...item.cards].filter(c => c.isConnected)
   const verdictOf = item => item.rec || item.byTitle
-  const unread = () => [...items.values()].filter(i => !i.rec && i.state != "failed" && [...i.cards].some(c => c.isConnected))
+  // Nobody knows yet: the listing is unread and its title says nothing, as nearly every title does (120 of 120
+  // on recorded result pages, 2026-12-22). No filter hides such a result; that would call it imported unread.
+  const unknown = item => !item.rec && item.byTitle.verdict == "unstated"
+  // Worth checking: unread, unless the title already names another country.
+  const unread = () => [...items.values()].filter(i => !i.rec && i.byTitle.verdict != "foreign" && live(i).length)
+
+  // The next to check: titles that claim USA, then from the top of the window down, then what is scrolled past.
+  function take() {
+    queue = queue.filter(i => !i.rec && (live(i).length || ((i.state = "title"), false))) // opened by him meanwhile, or gone from the page
+    let best = null, least = Infinity
+    for (const item of queue) {
+      const rank = item.seq + (item.first ? 0 : 1e5) + (live(item)[0].getBoundingClientRect().bottom < 0 ? 1e6 : 0)
+      if (rank < least) { best = item; least = rank }
+    }
+    queue = queue.filter(i => i != best)
+    return best
+  }
 
   function pump() {
-    clearTimeout(pumpTimer)
     if (busy || !queue.length) return
     if (document.hidden) return // goes on when he looks at the tab again
-    const wait = lastStart + GAP - Date.now()
-    if (wait > 0) { pumpTimer = setTimeout(pump, wait); return }
-    queue.sort((a, b) => (b.first - a.first) || (a.seq - b.seq))
-    const item = queue.shift()
-    busy = true; lastStart = Date.now(); item.state = "reading"
+    const item = take()
+    if (!item) return paint()
+    busy = true; item.state = "reading"
     paint()
     readInBackground(item).finally(() => { busy = false; paint(); pump() })
   }
@@ -139,43 +158,53 @@
       const doc = await fetchPage("/dp/" + item.asin)
       if (!doc) {
         item.rec = Object.assign({v: READER, at: Date.now(), asin: item.asin, findings: []}, O.judge([]), {why: "Amazon has no page for it"})
-        item.state = "read"
-        await save("p:" + item.asin, item.rec)
-        return
+      } else {
+        const p = X.product(doc)
+        if (!p.title) throw new Error("the answer was not a listing") // never remembered as "does not say"
+        item.rec = record(item.asin, p, await examine(p, true))
       }
-      const p = X.product(doc)
-      item.rec = record(item.asin, p, await examine(p, true))
-      item.state = "read"
+      item.state = "read"; bad = 0
       await save("p:" + item.asin, item.rec)
     } catch (err) {
       item.error = err.message || String(err)
       item.state = "failed"
-      if (err instanceof Blocked) stop(item.error + ". Stopped, and background reading is switched off.", true)
+      if (err instanceof Blocked) stop(item.error + ". Stopped, and checking by itself is switched off.", true)
+      // a refusal in words this does not know, or no network (a TypeError, which says nothing of Amazon)
+      else if (++bad >= 3) stop("Three in a row could not be read (" + item.error + "). Stopped.", !(err instanceof TypeError))
     }
   }
 
-  function readAll() {
-    stopped = ""
-    for (const item of items.values()) {
-      if (item.state == "failed") { item.state = "title"; item.error = null }
-      if (item.state == "title" && !item.rec) { item.state = "queued"; queue.push(item) }
+  // his: he pressed for it, so the ones that failed are tried again too. By itself it never retries.
+  function checkAll(his) {
+    if (his) { note = ""; halted = false; bad = 0 }
+    for (const item of unread()) {
+      if (item.state == "failed" && his) item.state = "title"
+      if (item.state == "title") { item.error = null; item.state = "queued"; queue.push(item) }
     }
     paint(); pump()
   }
   function stop(why, switchOff) {
-    queue.length = 0
-    for (const item of items.values()) if (item.state == "queued") item.state = "title"
-    stopped = why || ""
+    for (const item of queue) item.state = "title"
+    queue = []
+    note = why; halted = true
     if (switchOff && auto) { auto = false; try { chrome.storage.local.set({auto: false}) } catch (err) { /* this page only */ } }
+    paint()
+  }
+  function setAuto(on) {
+    auto = on
+    try { chrome.storage.local.set({auto: on}) } catch (err) { /* this page only */ }
+    if (!on) return stop("", false)
+    checkAll(true)
+    note = "Every search page you open is now checked by itself. Amazon's Conditions of Use forbid automated tools; if it answers with a robot check, Uncle Scan stops and switches this off."
     paint()
   }
 
   async function sweep() {
-    const found = X.cards(document).filter(c => !c.__unclescanItem)
-    if (!found.length) return
     const added = []
-    for (const card of found) {
-      const asin = card.getAttribute("data-asin")
+    for (const card of X.cards(document)) {
+      const asin = card.getAttribute("data-asin"), was = card.__unclescanItem
+      if (was && was.asin == asin) continue
+      if (was) was.cards.delete(card) // Amazon put another product into the same card
       let item = items.get(asin)
       if (!item) {
         const title = X.cardTitle(card)
@@ -185,30 +214,54 @@
       item.cards.add(card)
       card.__unclescanItem = item
     }
-    paint() // by title at once
-    if (added.length) {
-      const hits = await load(added.map(i => "p:" + i.asin))
-      for (const item of added) if (goodListing(hits["p:" + item.asin]) && !item.rec) { item.rec = hits["p:" + item.asin]; item.state = "read" }
-      paint()
-    }
-    if (auto && !stopped) readAll()
+    paint() // every time: strips and headings load late, long after the last result
+    if (!added.length) return
+    const hits = await load(added.map(i => "p:" + i.asin))
+    for (const item of added) if (goodListing(hits["p:" + item.asin]) && !item.rec) { item.rec = hits["p:" + item.asin]; item.state = "read" }
+    paint()
+    if (auto && !halted) checkAll(false)
   }
 
-  // Ad strips and carousels between the results: not judged, so not shown while filtering.
-  function extras() {
-    const out = []
-    for (const slot of document.querySelectorAll(".s-main-slot, .s-result-list")) {
-      for (const child of slot.children) {
-        if (child.matches(X.CARD) || child.querySelector(X.CARD)) continue
-        if (child.querySelector(".s-pagination-container, .s-pagination-strip, [class*=pagination]")) continue
-        if (child.querySelector('a[href*="/dp/"], a[href*="/sspa/"], a[href*="/gp/slredirect"]')) out.push(child)
+  // What Amazon puts between, above and below the results: ad strips, carousels, video ads, the recommendations
+  // at the foot. Uncle Scan has not judged them, so while a filter is on they are put away.
+  const JUDGED = X.CARD + ':not([data-asin=""])'
+  const HEADING = '[data-component-type="s-messaging-widget-results-header"], .s-messaging-widget-results-header'
+  const MORE = /^(more results|m\u00E1s resultados)\b/i
+  const FURNITURE = '#s-refinements, [data-component-type="s-result-info-bar"], [class*="pagination"], #unclescan-empty' // always stays
+  const PRODUCT = 'a[href*="/dp/"], a[href*="/gp/product/"], a[href*="/gp/aw/d/"], a[href*="/sspa/"], a[href*="/gp/slredirect"], a[href*="//aax-"]'
+  const ADVERT = '.AdHolder, video, iframe, [cel_widget_id*="SAFE_FRAME"], [cel_widget_id^="ape-"], [data-component-type^="sbv-"], [data-component-type="s-searchgrid-carousel"]'
+
+  // From a link or a heading up to the whole strip it sits in: as far as nothing in `stop` goes with it.
+  function strip(e, region, stop) {
+    while (e.parentElement && e.parentElement != region && !e.parentElement.querySelector(stop)) e = e.parentElement
+    return e
+  }
+  function tidy(filtering) {
+    const away = new Set()
+    const region = document.querySelector("#search") || (document.querySelector(JUDGED) || {}).parentElement
+    if (filtering && region) {
+      for (const e of region.querySelectorAll(PRODUCT + ", " + ADVERT))
+        if (!e.closest(JUDGED) && !e.closest(FURNITURE)) away.add(strip(e, region, JUDGED + ", " + FURNITURE + ", " + HEADING))
+      // With the strips gone the results are one list: "More results" goes, and so does a heading with nothing under it.
+      const heads = []
+      let seen = 0
+      for (const e of region.querySelectorAll(HEADING + ", " + JUDGED)) {
+        const last = heads[heads.length - 1]
+        if (e.matches(JUDGED)) { if (!e.classList.contains("unclescan-out")) { seen++; if (last) last.under++ } continue }
+        if (last && last.box.contains(e)) continue // the inner half of the same heading
+        heads.push({box: strip(e, region, JUDGED + ", " + FURNITURE), text: X.words(e), under: 0})
       }
+      if (heads.length) heads[0].under = seen // "Results" heads them all
+      for (const h of heads) if (!h.under || MORE.test(h.text)) away.add(h.box)
+      const foot = document.querySelector("#rhf") // "Related to items you've viewed"
+      if (foot) away.add(foot)
     }
-    return out
+    for (const e of document.querySelectorAll(".unclescan-away")) if (!away.has(e)) e.classList.remove("unclescan-away")
+    for (const e of away) e.classList.add("unclescan-away")
   }
 
   function drawBadge(card, item) {
-    const v = verdictOf(item)
+    const v = verdictOf(item), dark = unknown(item)
     const sig = item.state + "|" + v.verdict + "|" + v.label + "|" + (v.at || "") + "|" + (item.error || "")
     let badge = card.querySelector(":scope > .unclescan-badge")
     if (badge && badge.__sig == sig) return
@@ -220,13 +273,11 @@
     const open = card.querySelector(":scope > .unclescan-lines")
     if (open) open.remove()
     badge.className = "unclescan-badge unclescan-v-" + v.verdict + (v.titleOnly ? " unclescan-by-title" : "")
-    let text = v.mark + " " + v.label + (flagged(v) ? " \u2691" : "")
-    if (item.state == "reading") text += " \u00B7 reading\u2026"
-    else if (item.state == "queued") text += " \u00B7 waiting"
-    else if (item.state == "failed") text += " \u00B7 could not read"
-    badge.textContent = text
+    const doing = {reading: "checking\u2026", queued: "waiting to be checked", failed: "could not be checked"}[item.state]
+    const label = dark && doing ? doing[0].toUpperCase() + doing.slice(1) : v.label + (flagged(v) ? " \u2691" : "") + (doing ? " \u00B7 " + doing : "")
+    badge.textContent = v.mark + " " + label
     badge.title = tip(v) + (item.state == "failed" ? "\nCould not read the listing: " + item.error : "") +
-      (v.titleOnly ? "\nJudged by the title alone. Open the listing for the full reading." : "") + "\n(click for the details)"
+      (v.titleOnly && !dark ? "\nJudged by the title alone. Open the listing for the full reading." : "") + "\n(click for the details)"
   }
 
   function badgeClicked(card, item) {
@@ -235,109 +286,110 @@
     card.querySelector(":scope > .unclescan-badge").after(lines(verdictOf(item)))
   }
 
+  // Runs on every change of the page, so nothing in it may touch the page when there is nothing new to say.
+  const TALLY = {usa: "usa", qualified: "part", mixed: "mixed", foreign: "foreign", unstated: "silent"}
   function paint() {
     if (!items.size) return // not a page of results: no bar
-    const n = {all: 0, shown: 0, hidden: 0, read: 0, usa: 0, part: 0, titleUsa: 0, titlePart: 0, foreign: 0, failed: 0, queued: 0}
+    const filtering = mode != "all" && !reveal
+    const n = {all: 0, hidden: 0, read: 0, busy: 0, usa: 0, byTitle: 0, part: 0, mixed: 0, foreign: 0, silent: 0, unknown: 0, failed: 0}
     for (const item of items.values()) {
-      const live = [...item.cards].filter(c => c.isConnected)
-      if (!live.length) continue
+      const cards = live(item)
+      if (!cards.length) continue
+      const v = verdictOf(item), ok = unknown(item) || O.shows(mode, v.verdict)
       n.all++
-      const v = verdictOf(item)
       if (item.rec) n.read++
-      if (item.state == "failed") n.failed++
-      if (item.state == "queued" || item.state == "reading") n.queued++
-      if (v.verdict == "usa") item.rec ? n.usa++ : n.titleUsa++
-      if (v.verdict == "qualified") item.rec ? n.part++ : n.titlePart++
-      if (v.verdict == "foreign") n.foreign++
-      const ok = O.shows(mode, v.verdict)
-      ok ? n.shown++ : n.hidden++
-      for (const card of live) {
-        card.classList.toggle("unclescan-out", !ok && !reveal)
-        card.classList.toggle("unclescan-dim", !ok && reveal)
+      if (item.state == "queued" || item.state == "reading") n.busy++
+      n[!unknown(item) ? TALLY[v.verdict] : item.state == "failed" ? "failed" : "unknown"]++
+      if (v.verdict == "usa" && !item.rec) n.byTitle++
+      if (!ok) n.hidden++
+      for (const card of cards) {
+        card.classList.toggle("unclescan-out", !ok && filtering)
+        card.classList.toggle("unclescan-dim", !ok && !filtering)
         drawBadge(card, item)
       }
     }
-    for (const extra of extras()) extra.classList.toggle("unclescan-out", mode != "all" && !reveal)
+    tidy(filtering)
     drawBar(n)
     drawEmpty(n)
   }
 
-  // Every result hidden: say so where the results were, say why, and offer the ways on.
-  // (An empty page with the reason only in the bar read as "none are made in the USA".)
+  function against(n) { // what the results that do not pass say
+    const out = []
+    if (n.part) out.push(n.part + " in part")
+    if (n.mixed) out.push(n.mixed + (n.mixed == 1 ? " contradicts itself" : " contradict themselves"))
+    if (n.foreign) out.push(n.foreign + " imported")
+    if (n.silent) out.push(n.silent + (n.silent == 1 ? " doesn't say" : " don't say"))
+    return out
+  }
+  // "2 say made in USA · 5 imported · 38 don't say · 1 not checked yet"
+  function tally(n) {
+    const out = against(n), byTitle = !n.byTitle ? "" : " (" + (n.byTitle == n.usa ? "" : n.byTitle + " ") + "by title)"
+    if (n.usa) out.unshift(n.usa + (n.usa == 1 ? " says" : " say") + " made in USA" + byTitle)
+    else if (!n.unknown && !n.failed) out.unshift("none says made in USA")
+    if (n.unknown) out.push(n.unknown + " not checked yet")
+    if (n.failed) out.push(n.failed + " could not be checked")
+    return out.join(" \u00B7 ")
+  }
+  function searchUsa() {
+    const k = new URL(location.href).searchParams.get("k") || ""
+    if (!k || /made in (the )?usa/i.test(k)) return null
+    const next = new URL("/s", location.origin)
+    next.searchParams.set("k", k + " made in usa")
+    return {href: next.href, text: "search \u201C" + k + " made in usa\u201D \u2192"}
+  }
+
+  // Every result judged and hidden: say so where the results were, with the count, and offer the ways on.
   let empty = null
   function drawEmpty(n) {
-    const wanted = mode != "all" && !reveal && n.all > 0 && n.shown == 0
-    const slot = wanted ? document.querySelector(".s-main-slot, .s-result-list") : null
-    if (!slot) { if (empty) { empty.remove(); empty = null } return }
-    const unopened = n.all - n.read
-    const k = new URL(location.href).searchParams.get("k") || ""
-    const sig = [mode, n.all, unopened, n.queued, k].join("|")
+    const first = mode != "all" && !reveal && n.all && n.hidden == n.all ? document.querySelector(JUDGED) : null
+    if (!first) { if (empty) { empty.remove(); empty = null } return }
+    const more = searchUsa(), said = against(n).join(" \u00B7 ")
+    const sig = [mode, n.all, said, more && more.href].join("|")
     if (empty && empty.__sig == sig && empty.isConnected) return
     if (empty) empty.remove()
     empty = el("div", "unclescan-empty")
     empty.id = "unclescan-empty"
     empty.__sig = sig
-    empty.append(el("b", null, "Uncle Scan hid all " + n.all + " results on this page."), el("span", null, unopened
-      ? " None of their titles says made in USA, and for " + unopened + " of them the title is all it has read. One made here may not say so in its title."
-      : " It has read every one of them, and none says made in USA."))
+    empty.append(el("b", null, (n.all == 1 ? "The one result here does not say" : "None of these " + n.all + " results says") + " made in USA" + (mode == "lenient" ? ", not even in part" : "") + "."), el("span", null, " " + said + "."))
     const ways = el("div", "unclescan-ways")
-    ways.append(button("unclescan-way", "Show all " + n.all + " with their labels", () => { reveal = true; paint() }))
-    if (k && !/made in (the )?usa/i.test(k)) {
-      const next = new URL("/s", location.origin)
-      next.searchParams.set("k", k + " made in usa")
-      const a = el("a", "unclescan-way", "Search \u201C" + k + " made in usa\u201D \u2192")
-      a.href = next.href
-      ways.append(a)
-    }
-    if (unopened && !n.queued) ways.append(button("unclescan-way", "Read all " + unopened + " unread", () => readAll(), RISK))
+    ways.append(button("unclescan-way", n.all == 1 ? "Show it with its label" : "Show all " + n.all + " with their labels", () => { reveal = true; paint() }))
+    if (more) { const a = el("a", "unclescan-way", more.text.replace("search", "Search")); a.href = more.href; ways.append(a) }
     empty.append(ways)
-    slot.before(empty)
+    ;(first.closest(".s-main-slot, .s-result-list") || first.parentElement).before(empty)
   }
 
+  const put = (e, text) => { if (e.textContent != text) e.textContent = text }
   function drawBar(n) {
-    if (!bar) {
+    if (!bar || !bar.isConnected) {
       bar = el("div", "unclescan-bar")
       bar.id = "unclescan-bar"
       const modes = el("span", "unclescan-modes")
       for (const [id, name] of MODES) { const b = button("unclescan-mode", name, () => setMode(id)); b.dataset.mode = id; modes.append(b) }
+      const always = el("label", "unclescan-always"), box = el("input")
+      box.type = "checkbox"
+      box.addEventListener("change", () => setAuto(box.checked))
+      always.append(box, el("span", null, "always"))
+      always.title = "Check every search page by itself. " + RISK
       bar.append(el("span", "unclescan-name", "\u{1F1FA}\u{1F1F8} Uncle Scan"), modes, el("span", "unclescan-stats"),
+        button("unclescan-read", "", () => queue.length || busy ? stop("", false) : checkAll(true), RISK), always,
         button("unclescan-reveal", "", () => { reveal = !reveal; paint() }),
-        button("unclescan-read", "", () => { queue.length || busy ? stop("Stopped.", false) : readAll() }, RISK),
         el("a", "unclescan-more"), el("div", "unclescan-note"))
       document.body.append(bar)
     }
+    const part = cls => bar.querySelector(".unclescan-" + cls)
     for (const b of bar.querySelectorAll(".unclescan-mode")) b.classList.toggle("unclescan-on", b.dataset.mode == mode)
-    const parts = []
-    if (n.usa) parts.push(n.usa + " read as made in USA")
-    if (n.titleUsa) parts.push(n.titleUsa + " by title alone")
-    if (mode != "strict" && n.part + n.titlePart) parts.push(n.part + n.titlePart + " in part")
-    if (mode == "all" && n.foreign) parts.push(n.foreign + " imported")
-    // Nothing passes: say what was read. An unopened listing has only had its title read.
-    const unopened = n.all - n.read
-    const none = unopened ? "no title says made in USA \u00B7 " + unopened + " not opened yet" : "none says made in USA"
-    let text = (mode == "all" ? n.all + " listings" : "Showing " + n.shown + " of " + n.all) + (parts.length ? ": " + parts.join(", ") : mode == "all" ? "" : ": " + none)
-    if (n.queued) text = "reading " + n.read + " of " + n.all + " \u00B7 " + text
-    if (n.failed) text += " \u00B7 " + n.failed + " could not be read"
-    bar.querySelector(".unclescan-stats").textContent = text
-    const show = bar.querySelector(".unclescan-reveal")
-    show.hidden = mode == "all" || (!n.hidden && !reveal)
-    show.textContent = reveal ? "hide them again" : "show the " + n.hidden + " hidden"
-    const read = bar.querySelector(".unclescan-read")
-    const left = unread().length
-    read.hidden = !left && !n.queued && !n.failed
-    read.textContent = n.queued ? "stop reading" : "read all " + (left + n.failed) + " unread"
-    const more = bar.querySelector(".unclescan-more")
-    const k = new URL(location.href).searchParams.get("k") || ""
-    more.hidden = !k || /made in (the )?usa/i.test(k)
-    if (!more.hidden) {
-      const next = new URL("/s", location.origin)
-      next.searchParams.set("k", k + " made in usa")
-      more.href = next.href
-      more.textContent = "search \u201C" + k + " made in usa\u201D \u2192"
-    }
-    const note = bar.querySelector(".unclescan-note")
-    note.hidden = !stopped
-    note.textContent = stopped
+    put(part("stats"), (n.busy ? "Checking, " + n.read + " of " + n.all + " done: " : n.all + " result" + (n.all == 1 ? "" : "s") + ": ") + tally(n))
+    part("reveal").hidden = mode == "all" || (!n.hidden && !reveal)
+    put(part("reveal"), reveal ? "hide them again" : "show the " + n.hidden + " hidden")
+    part("read").hidden = !n.busy && !unread().length
+    put(part("read"), n.busy ? "stop checking" : n.read ? "check the rest" : "check all")
+    part("always").querySelector("input").checked = auto
+    put(part("always").querySelector("span"), part("read").hidden ? "always check" : "always")
+    const more = searchUsa()
+    part("more").hidden = !more
+    if (more && part("more").href != more.href) { part("more").href = more.href; put(part("more"), more.text) }
+    part("note").hidden = !note
+    put(part("note"), note)
   }
 
   function setMode(next) {
@@ -414,9 +466,11 @@
   const onListing = () => /\/(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/.test(location.pathname)
   const onSeller = () => /^\/sp\b|\/seller\/at-a-glance/.test(location.pathname)
   let timer = 0
+  // At most four times a second, however busy the page; a wait that restarted at every change might never end.
   function look() {
-    clearTimeout(timer)
+    if (timer) return
     timer = setTimeout(() => {
+      timer = 0
       if (onListing()) listing(false).catch(() => {})
       if (onSeller()) sellerPage()
       sweep().catch(() => {})
@@ -435,7 +489,7 @@
         if (changes.mode && changes.mode.newValue != mode) { mode = changes.mode.newValue || "strict"; reveal = false; paint() }
         if (changes.auto && (changes.auto.newValue === true) != auto) {
           auto = changes.auto.newValue === true
-          if (auto && items.size) readAll()
+          if (items.size) auto ? checkAll(true) : stop("", false)
           if (auto && shownProduct) listing(true).catch(() => {})
         }
         let touched = false

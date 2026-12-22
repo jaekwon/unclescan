@@ -20,7 +20,8 @@
     const title = (doc.title || "").toLowerCase()
     if (title.includes("robot check") || title.includes("something went wrong")) return true
     const body = doc.body ? (doc.body.textContent || "").slice(0, 3000).toLowerCase() : ""
-    return body.includes("not a robot") || body.includes("automated access to amazon data")
+    return body.includes("not a robot") || body.includes("automated access to amazon data") ||
+      body.includes("unauthorized ai agent")
   }
 
   // The sections that speak of this listing, not of the others advertised around it.

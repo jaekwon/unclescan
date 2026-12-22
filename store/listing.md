@@ -18,11 +18,11 @@ they are made in the USA, and what each one really says about where it is made."
 Amazon has no filter for where a thing is made. Uncle Scan adds one, and reads the fine print for you.
 
 ON A PAGE OF RESULTS
-Every result gets a label, and a bar at the foot of the page switches between:
+Every result gets a label. Amazon's page says nothing about origin, so results start as "Not checked yet" and stay in view. Press "check all" in the bar at the foot of the page: Uncle Scan opens each listing for you, and the ones that don't pass disappear. The bar switches between:
 • USA only: listings that say they are made in the USA, with nothing against it
 • + USA in part: also "assembled in USA" or "made with imported materials"
 • Show all: hide nothing, label everything
-When a filter hides every result, it says why and offers the ways on.
+Ad strips and "More results" headings go too. When nothing passes, it says so, with the count, and offers the ways on.
 
 ON A LISTING YOU OPEN
 A box under the title gives the verdict and every line it rests on, with links to the brand's import records and to the FTC's cases.
@@ -42,11 +42,11 @@ It reads what the seller wrote and where the seller is registered. It can't see 
 
 PRIVATE
 • Runs on amazon.com only, and asks for no permission but storage
-• Reads the pages you open. No server, no account, no analytics, no ads
+• No server, no account, no analytics, no ads
 • What it learns stays in your browser; "Forget them" in the popup deletes it
 
-OPTIONAL: READ EVERY RESULT
-By default, results are judged by their titles and by listings you have opened. If you ask, Uncle Scan fetches each result's page for you, one at a time and without your sign-in. It is off by default: Amazon's Conditions of Use forbid automated tools, and the site may answer with a robot check, at which point Uncle Scan stops and switches it off.
+CHECKING, AND AMAZON'S RULES
+Uncle Scan asks nothing of Amazon until you press "check all", or tick "always" to have every search page checked by itself. It then fetches each result's page, one at a time and without your sign-in. Amazon's Conditions of Use forbid automated tools, and the site may answer with a robot check, at which point Uncle Scan stops and switches "always" off.
 
 The screenshots show a demo shop with made-up goods.
 Uncle Scan is not affiliated with or endorsed by Amazon.
@@ -77,7 +77,7 @@ Uncle Scan labels the search results and listings on Amazon's US site by what th
 **Permission justification, storage:**
 
 ```
-Keeps, in this browser only, the filter the user picked, whether background reading is on, and the verdicts already worked out (listings for 30 days, sellers' countries for 90 days), so a listing read once is labelled at once the next time. Nothing is synced or sent anywhere; the popup's "Forget them" deletes it.
+Keeps, in this browser only, the filter the user picked, whether every search page is checked by itself, and the verdicts already worked out (listings for 30 days, sellers' countries for 90 days), so a listing read once is labelled at once the next time. Nothing is synced or sent anywhere; the popup's "Forget them" deletes it.
 ```
 
 **Host permission justification** (the content script on `https://www.amazon.com/*`):
@@ -105,5 +105,5 @@ Free of charge; Visibility **Public**; all regions.
 ## Test instructions tab (for the reviewer)
 
 ```
-No sign-in needed. On https://www.amazon.com search for "wool socks made in usa": each result gets a label, and the bar at the bottom left switches between USA only, + USA in part and Show all. Open any listing to see the verdict box under its title. Background reading is off by default (popup checkbox).
+No sign-in needed. On https://www.amazon.com search for "wool socks made in usa": each result gets a label, and the bar at the bottom left switches between USA only, + USA in part and Show all. Press "check all" there to have the listings read; results that do not say made in USA then disappear. Open any listing to see the verdict box under its title. "always" (check every search page by itself) is off by default.
 ```

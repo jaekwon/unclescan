@@ -28,8 +28,8 @@ modes.addEventListener("click", async ev => {
 
 auto.addEventListener("change", async () => {
   await chrome.storage.local.set({auto: auto.checked})
-  said.textContent = auto.checked ? "Background reading is on. Open Amazon result pages start reading now."
-    : "Background reading is off. Nothing is asked of Amazon unless you open it."
+  said.textContent = auto.checked ? "On. Open search pages start checking now."
+    : "Off. Nothing is asked of Amazon unless you ask for it."
 })
 
 document.getElementById("forget").addEventListener("click", async () => {

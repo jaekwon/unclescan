@@ -1,6 +1,6 @@
 /* Uncle Scan on Amazon's pages. Every name starts with unclescan- so nothing of Amazon's is touched. */
 
-.unclescan-out { display: none !important; }
+.unclescan-out, .unclescan-away { display: none !important; }
 .unclescan-dim { opacity: .42; }
 .unclescan-dim:hover { opacity: 1; }
 
@@ -128,7 +128,10 @@
 .unclescan-badge.unclescan-by-title.unclescan-v-foreign { color: #b12704; }
 .unclescan-badge.unclescan-by-title.unclescan-v-unstated { color: #6b7178; }
 
-.unclescan-bar .unclescan-read { border: 1px solid #5b6b80; border-radius: 6px; }
+.unclescan-bar .unclescan-read { border-radius: 6px; background: #fff; color: #111; font-weight: 700; }
+.unclescan-bar .unclescan-read:hover { background: #ffe2ba; }
+.unclescan-bar .unclescan-always { display: inline-flex; align-items: center; gap: 5px; margin: 0 4px 0 -4px; padding: 0; color: #fff; font: inherit; cursor: pointer; white-space: nowrap; }
+.unclescan-bar .unclescan-always input { all: revert; width: 14px; height: 14px; margin: 0; accent-color: #febd69; cursor: pointer; }
 .unclescan-bar .unclescan-note { flex-basis: 100%; color: #ffd9a8; }
 #unclescan-seller { margin: 0 0 10px; font-weight: 700; }
 

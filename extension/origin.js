@@ -341,12 +341,12 @@
 
   // A search result that has not been opened: only its title to go on. Says so in its label.
   const TITLE_LABELS = {usa: "Title says made in USA", qualified: "Title says USA in part",
-    mixed: "Title contradicts itself", unstated: "Title does not say"}
+    mixed: "Title contradicts itself", unstated: "Not checked yet"}
   function judgeTitle(title) {
     const findings = read(title, "title")
     const j = judge(findings)
     if (TITLE_LABELS[j.verdict]) j.label = TITLE_LABELS[j.verdict]
-    if (j.verdict == "unstated" && !findings.length) j.why = "open the listing to read the rest"
+    if (j.verdict == "unstated" && !findings.length) j.why = "its title does not say where it is made"
     return Object.assign(j, {findings, titleOnly: true})
   }
 
