@@ -105,12 +105,60 @@
     return {name, address, country: /^[A-Z]{2}$/.test(last) ? last : null}
   }
 
-  // A page of search results.
-  const CARD = '[data-component-type="s-search-result"][data-asin]'
-  function cards(doc) { return [...doc.querySelectorAll(CARD)].filter(c => c.getAttribute("data-asin")) }
-  function cardTitle(card) { return words(card.querySelector('[data-cy="title-recipe"]') || card.querySelector("h2")) }
+  // ---- a page of search results ----
+  const JUDGED = '[data-component-type="s-search-result"][data-asin]:not([data-asin=""])'
+  const HEADING = '[data-component-type="s-messaging-widget-results-header"], .s-messaging-widget-results-header'
+  const FURNITURE = '#s-refinements, [data-component-type="s-result-info-bar"], [class*="pagination"], #unclescan-holder, #unclescan-empty'
+  const PRODUCT = 'a[href*="/dp/"], a[href*="/gp/product/"], a[href*="/gp/aw/d/"], a[href*="/sspa/"], a[href*="/gp/slredirect"], a[href*="//aax-"]'
 
-  const api = {words, blocked, product, seller, cards, cardTitle, CARD}
+  const region = doc => doc.querySelector("#search") || (doc.querySelector(JUDGED) || {}).parentElement || null
+
+  // The product a link leads to. An ad's link carries it inside its own address, encoded once or twice.
+  function asinIn(href) {
+    let s = String(href || "")
+    for (let i = 0; i < 3; i++) {
+      const m = /\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?![A-Z0-9])/.exec(s)
+      if (m) return m[1]
+      s = s.replace(/%25/g, "%").replace(/%2F/gi, "/")
+    }
+    return null
+  }
+
+  // Everything for sale on the page: [{box, asin, title, tile}]. A result is a box of Amazon's own; a product in a
+  // sponsored strip, a carousel or a video ad ("tile") is whatever holds it and nothing of another product.
+  function items(doc) {
+    const within = region(doc), out = []
+    if (!within) return out
+    for (const box of doc.querySelectorAll(JUDGED))
+      out.push({box, asin: box.getAttribute("data-asin"), title: words(box.querySelector('[data-cy="title-recipe"]') || box.querySelector("h2")), tile: false})
+    const apart = [JUDGED, FURNITURE, HEADING].join(", "), links = [], boxes = new Set()
+    for (const a of within.querySelectorAll(PRODUCT)) {
+      const asin = a.closest(JUDGED + ", " + FURNITURE) ? null : asinIn(a.getAttribute("href"))
+      if (asin) links.push({a, asin})
+    }
+    for (const {a, asin} of links) {
+      if ([...boxes].some(b => b.contains(a))) continue
+      let box = a.closest('[data-asin]:not([data-asin=""]), li')
+      if (!box || box == within || !within.contains(box) || box.querySelector(apart)) {
+        box = a
+        for (let up = a.parentElement; up && up != within; up = up.parentElement) {
+          if (up.querySelector(apart) || links.some(l => l.asin != asin && up.contains(l.a))) break
+          box = up
+        }
+      }
+      boxes.add(box)
+      const own = box.getAttribute("data-asin") || ""
+      out.push({box, asin: /^[A-Z0-9]{10}$/.test(own) ? own : asin, title: tileTitle(box), tile: true})
+    }
+    return out
+  }
+  // The longest thing its links, headings or picture say.
+  function tileTitle(box) {
+    const said = [box, ...box.querySelectorAll("*")].map(e => e.matches("a, h2, h3, h4") ? words(e) : e.matches("img[alt]") ? e.getAttribute("alt").trim() : "")
+    return said.filter(t => t.length < 400).sort((a, b) => b.length - a.length)[0] || ""
+  }
+
+  const api = {words, blocked, product, seller, region, asinIn, items, JUDGED, FURNITURE, HEADING, PRODUCT}
   if (typeof module == "object" && module.exports) module.exports = api
   else root.UncleScanExtract = api
 })(typeof globalThis != "undefined" ? globalThis : this)

@@ -250,12 +250,20 @@
     }
     if (RX.makerKey.test(k)) {
       const abroad = RX.cnPlace.exec(v)
-      if (abroad) return [{tier: "hint", field, quote: value.trim(), note: "the maker's name places it in China"}]
+      if (abroad) return [{tier: "hint", field, quote: value.trim(), note: "the maker's name places it in China", country: /hong/i.test(abroad[0]) ? "Hong Kong" : "China"}]
       if (RX.cjk.test(v)) return [{tier: "hint", field, quote: value.trim(), note: "the maker's name is written in an Asian script"}]
       if (RX.coLtd.test(v)) return [{tier: "hint", field, quote: value.trim(), note: "\"Co., Ltd.\": rare for a US maker"}]
       return []
     }
     return read(v, field)
+  }
+
+  // "CN" => "China"; a country already written out stays as it is.
+  const NAMES = new Intl.DisplayNames(["en"], {type: "region"})
+  function land(code) {
+    if (!/^[A-Z]{2}$/.test(code)) return code
+    if (code == "HK") return "Hong Kong"
+    try { return NAMES.of(code) } catch (err) { return code }
   }
 
   // What the seller's own Amazon page says of the business behind the listing.
@@ -266,7 +274,7 @@
     if (!seller.country) return who ? [{tier: "info", field: "seller", quote: who, note: "no business address shown"}] : []
     const cc = seller.country.toUpperCase()
     if (cc == "US") return [{tier: "info", field: "seller", quote: who, note: "business address in the US"}]
-    return [{tier: "hint", field: "seller", quote: who, note: "business address in " + cc, country: cc}]
+    return [{tier: "hint", field: "seller", quote: who, note: "business address in " + land(cc), country: cc}]
   }
 
   const VERDICTS = {
@@ -309,12 +317,16 @@
       why = hedge.length ? hedge[0].quote : weasel.length ? "only says: " + weasel[0].quote : "the listing does not say"
     }
     const sure = verdict != "foreign" || foreign.length > 0 || notusa.length > 0
+    // From where: the country the listing names; else where its maker or its seller sits; else say that it names none.
+    const named = foreign.find(f => f.country), near = hint.find(f => f.country)
     let label = VERDICTS[verdict].label
     if (verdict == "foreign") {
-      const c = (foreign.find(f => f.country) || {}).country
-      label = sure ? (c ? "Made in " + c : "Imported") : "Likely imported"
+      const abroad = named && named.country == "abroad"
+      label = named ? (abroad ? "Made abroad, country not named" : "Made in " + named.country)
+        : (foreign.length ? "Imported" : notusa.length ? "Not made in USA" : "Likely imported") +
+          (near ? (near.field == "seller" ? ", seller in " : ", maker in ") + land(near.country) : foreign.length ? ", country not named" : "")
     }
-    return {verdict, label, mark: VERDICTS[verdict].mark, why, sure}
+    return {verdict, label, mark: VERDICTS[verdict].mark, why, sure, named: !!named && named.country != "abroad"}
   }
 
   function describeForeign(f) { return f.country ? "made in " + f.country : "\"" + f.quote + "\"" }
@@ -334,10 +346,18 @@
       if (f) { said++; sample = sample || f.quote }
     }
     if (said) keep({tier: "info", field: "reviews", quote: sample, note: said + " shown review" + (said > 1 ? "s say" : " says") + " it came from elsewhere", flag: true})
-    findings.sort((a, b) => ORDER.indexOf(a.tier) - ORDER.indexOf(b.tier))
+    findings.sort(byTier)
     return Object.assign(judge(findings), {findings: findings.slice(0, 14)})
   }
+  const byTier = (a, b) => ORDER.indexOf(a.tier) - ORDER.indexOf(b.tier)
   const ORDER = ["usa", "qualified", "step", "foreign", "notusa", "hint", "hedge", "weasel", "info"]
+
+  // A listing read earlier, judged again now that its seller's address is known.
+  function withSeller(findings, seller) {
+    const shown = (findings.find(f => f.field == "seller") || {}).quote
+    const all = findings.filter(f => f.field != "seller").concat(readSeller(Object.assign({shown}, seller))).sort(byTier)
+    return Object.assign(judge(all), {findings: all})
+  }
 
   // A search result that has not been opened: only its title to go on. Says so in its label.
   const TITLE_LABELS = {usa: "Title says made in USA", qualified: "Title says USA in part",
@@ -359,5 +379,5 @@
     return verdict == "usa"
   }
 
-  return {normalize, read, readRow, readSeller, judge, judgeProduct, judgeTitle, claims, shows, VERDICTS}
+  return {normalize, read, readRow, readSeller, judge, judgeProduct, judgeTitle, withSeller, land, claims, shows, VERDICTS}
 })

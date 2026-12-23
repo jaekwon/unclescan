@@ -7,16 +7,9 @@
 </head>
 <body>
 <h1>&#x1F1FA;&#x1F1F8; Uncle Scan</h1>
-<p class="lead">On Amazon&rsquo;s search pages, show:</p>
-<div class="modes" id="modes">
-  <button type="button" data-mode="strict"><b>USA only</b><span>listings that say &ldquo;made in USA&rdquo; and nothing against it</span></button>
-  <button type="button" data-mode="lenient"><b>+ USA in part</b><span>also &ldquo;assembled in USA&rdquo;, &ldquo;with imported materials&rdquo;</span></button>
-  <button type="button" data-mode="all"><b>Show all</b><span>hide nothing, label everything</span></button>
-</div>
-<p class="fine">Results nobody has checked yet stay on the page until they are.</p>
-<label class="auto"><input type="checkbox" id="auto"> <span><b>Check every search page by itself</b>
-Off: Uncle Scan reads titles and the listings you open; the rest waits for &ldquo;check all&rdquo; in the bar on the page.
-On: every result&rsquo;s listing is opened for you in the background, one at a time, without your sign-in. Amazon&rsquo;s Conditions of Use forbid automated tools; if it answers with a robot check, Uncle Scan stops and switches this off.</span></label>
+<p class="lead">On an Amazon search page, the box at the left has the filters: <b>USA only</b>, <b>+ USA in part</b>, <b>Show all</b>. Nothing is checked or hidden until you press one.</p>
+<label class="auto"><input type="checkbox" id="auto"> <span><b>Do this on every search</b>
+Each search page is then checked by itself, with the filter you pressed last. That opens every item&rsquo;s page in the background, and its seller&rsquo;s if it only says &ldquo;Imported&rdquo;, one at a time and without your sign-in. Amazon&rsquo;s Conditions of Use forbid automated tools; if it answers with a robot check, Uncle Scan stops and switches this off.</span></label>
 <p class="said" id="said"></p>
 
 <h2>What the labels mean</h2>
@@ -24,7 +17,7 @@ On: every result&rsquo;s listing is opened for you in the background, one at a t
   <li><i class="usa"></i><b>Says made in USA</b> the seller's own unqualified claim; by FTC rule that means all or virtually all</li>
   <li><i class="qualified"></i><b>USA in part</b> one step named (assembled, sewn, printed) or imported materials admitted</li>
   <li><i class="mixed"></i><b>Says USA, but&hellip;</b> the listing contradicts itself, or the seller or maker is registered abroad</li>
-  <li><i class="foreign"></i><b>Imported</b> says so, or names another country; &ldquo;likely&rdquo; when only the maker's address says so</li>
+  <li><i class="foreign"></i><b>Made in &hellip;, Imported</b> the country, when the listing names it; else where its seller or maker is; &ldquo;likely&rdquo; when only that says so</li>
   <li><i class="unstated"></i><b>Origin not stated</b> nothing, or only &ldquo;Designed in California&rdquo;, or Amazon's &ldquo;Made in the USA or Imported&rdquo;</li>
 </ul>
 

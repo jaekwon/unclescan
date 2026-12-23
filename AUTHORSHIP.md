@@ -50,6 +50,29 @@ Set: a filter must not empty the page, and "More results" must not be left on it
 recorded result pages). "More results" is a heading without a product link, and only strips with one were
 hidden. Changed in 0.1.3, below.
 
+**6.** 2026-12-23, 00:51, after loading 0.1.3:
+
+> i just see a bunch of 'not checked yet'?
+
+**7.** 00:53:
+
+> items seem to disappear even before i click anything?
+
+**8.** 00:55:
+
+> how about instead of the bottom of the screen it shows in the white space left sidebar larger easier to use
+
+**9.** 00:56:
+
+> imported, imported from where? be specific.
+
+**10.** 00:56:
+
+> also make it work for sponsored items
+
+Set (0.2.0): the box in the left column and its size; nothing goes before a press; an import says from where;
+sponsored items are labelled and checked like results.
+
 ## Standing rules of his that shaped the work
 
 - Nothing of his goes to Anthropic's hosted services; files on his own machines instead.
@@ -70,7 +93,7 @@ hidden. Changed in 0.1.3, below.
   one step named, hedge, American-sounding words, imported, maker or seller abroad) and the rule for mixing
   them: a statement that takes something back beats a plain claim, a contradiction is shown and not resolved.
   A US state or a short list of US cities counts as a US place; "Georgia" alone does not.
-- **Three settings**, with "USA only" as the default: USA only, + USA in part, Show all.
+- **Three settings**: USA only, + USA in part, Show all. ("USA only" was the default until prompt 7.)
 - **The seller's registered country as evidence against a claim**, read from Amazon's seller page.
 - **Buyers' reviews are shown beside the verdict and never change it.**
 - **Reading only pages he opens, by default.** The first build read every result in the background. In a test
@@ -117,6 +140,21 @@ For the filter that emptied the page (prompt 5, 0.1.3):
 - **Tested on recorded pages**: twelve Amazon result pages other people keep in public repositories as test
   files (2022 to 2026, several countries) were run through the extension on the test machine. They are not in
   this repo. Nothing was asked of Amazon.
+
+For the box in the left column (prompts 6 to 10, 0.2.0):
+
+- **One press does the whole job.** "USA only" checks and filters; "check all" and "always" of 0.1.3 are gone. A
+  page starts with Show all; "Do this on every search" is the setting for starting by itself, off until ticked.
+- **The box sits above Amazon's own filters** and stays in view on the way down. A page without a left column
+  has it in the lower left corner.
+- **"Imported" from where:** the country the listing names. When it names none (clothing often says just
+  "Imported"), the seller's registered country, looked up once per seller after all listings are read, and
+  labelled as the seller's: "Imported, seller in China". A seller in the US tells nothing, so the label stays
+  "Imported, country not named".
+- **Sponsored items** are found by the product number in the ad's link. Under a filter a strip stays while one
+  product in it passes; banners, videos and frames without a readable product go.
+- **A press on one label** checks that item alone and answers there. A double press counts as one.
+- **The filters left the popup**; they are on the page.
 
 ## Not done, and said so
 

@@ -31,8 +31,9 @@ function dress(look, font) {
   .demo-search { flex: 0 1 480px; height: 32px; border: 1px solid #c9d1d9; border-radius: 16px; padding: 0 16px; display: flex; align-items: center; background: #f7f9fa }
   .demo-note { margin-left: auto; font-size: 12px; color: #6b7682 }
   #search { padding: 14px 24px 90px }
-  .s-main-slot { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; align-items: start }
+  .s-main-slot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-items: start }
   #unclescan-empty + .s-main-slot { margin-top: 18px }
+  .s-desktop-content { gap: 20px } .s-asin { min-height: 0 !important } #s-refinements { font-size: 13px; color: #6b7682 } #s-refinements b { display: block; margin: 0 0 4px; color: #1d2329 }
   .s-main-slot > .s-widget { grid-column: 1 / -1 }
   #info-bar, #s-refinements, #top-ad, #carousel, #more-1, #more-2, #more-3, #video-ad, #late-carousel, #late-ad, #related, #help, #rhf { display: none }
   #results-header h2 { display: inline; font-size: 16px; margin: 0 8px 0 0 } #results-header span { color: #6b7682; font-size: 13px }
@@ -60,6 +61,11 @@ function dress(look, font) {
     const style = document.createElement("style")
     style.textContent = css
     document.head.append(style)
+    // the shop has no ad strips, and filters of its own under the box
+    const strips = () => { for (const e of document.querySelectorAll("#top-ad, #ad-strip, #carousel, #video-ad, #frame-ad, #late-carousel, #late-ad, #rhf")) e.remove() }
+    strips(); new MutationObserver(strips).observe(document.body, {childList: true, subtree: true})
+    const filters = document.getElementById("s-refinements")
+    if (filters) filters.innerHTML = "<b>Price</b><a>Under $25</a><a>$25 to $50</a><a>Over $50</a>"
     const q = new URLSearchParams(location.search).get("k")
     const top = document.createElement("div")
     top.className = "demo-top"
@@ -130,23 +136,21 @@ async function compose(page, file, width, height, html) {
 
     // A search for "made in usa": everything labelled, some read and some not; then the rest checked and the filter on.
     await page.goto(site.origin + "/s?k=made+in+usa")
-    let got = await waitFor(async () => { const s = await state(page); return s.bar && s.cards.length == 13 && s.cards.every(c => c.badge) && s }, 20000)
+    let got = await waitFor(async () => { const s = await state(page); return s.stats && s.cards.length == 13 && s.cards.every(c => c.badge) && s }, 20000)
     got.ok || fail("results not labelled: " + JSON.stringify(got.value))
-    await page.click('#unclescan-bar [data-mode="all"]')
-    ;(await waitFor(async () => (await state(page)).mode == "all")).ok || fail("Show all did not take")
     await sleep(1200)
     const all = await shot()
-    await page.click('#unclescan-bar [data-mode="strict"]')
-    ;(await waitFor(async () => (await state(page)).mode == "strict")).ok || fail("USA only did not come back")
-    await page.click("#unclescan-bar .unclescan-read")
-    got = await waitFor(async () => { const s = await state(page); return s.read == null && s.cards.filter(c => c.shown).length == 3 && s }, 20000)
+    await page.click('#unclescan-side [data-mode="strict"]')
+    got = await waitFor(async () => { const s = await state(page); return s.go == null && s.cards.filter(c => c.shown).length == 3 && / on this page$/.test(s.stats) && s }, 20000)
     got.ok || fail("not three left: " + JSON.stringify(await state(page)))
     await sleep(400)
-    const usaOnly = await shot(), usaOnlyBar = got.value.bar
+    const usaOnly = await shot(), says = JSON.stringify(got.value.says)
 
     // A search where no result says made in USA.
     await page.goto(site.origin + "/s?k=precision+scale")
-    ;(await waitFor(() => page.$("#unclescan-empty"))).ok || fail("no message on an emptied page")
+    ;(await waitFor(async () => (await state(page)).stats)).ok || fail("no box")
+    await page.click('#unclescan-side [data-mode="strict"]')
+    ;(await waitFor(() => page.$("#unclescan-empty"), 20000)).ok || fail("no message on an emptied page")
     await sleep(400)
     const none = await shot()
 
@@ -161,15 +165,15 @@ async function compose(page, file, width, height, html) {
     const art = await browser.newPage()
     const img = buf => `<img src="${png(buf)}" style="display:block">`
     await compose(art, "1-usa-only.png", W, H, band("USA only", "of 13 results for “made in usa”, three say so") + img(usaOnly))
-    await compose(art, "2-every-result-labelled.png", W, H, band("Every result gets a label", "solid when its listing was read, dashed when only the title was") + img(all))
+    await compose(art, "2-every-item-labelled.png", W, H, band("Every item gets a label", "solid when its listing was read, dashed when only the title was") + img(all))
     await compose(art, "3-listing.png", W, H, band("Says USA, but…", "a listing you open is read line by line, and the seller’s address is checked") + img(listing))
-    await compose(art, "4-nothing-passes.png", W, H, band("When nothing passes, it says why", "and offers the ways on") + img(none))
+    await compose(art, "4-nothing-passes.png", W, H, band("When nothing passes, it says so", "and offers the ways on") + img(none))
     const why = [
-      ["Three filters", "USA only, + USA in part, or show all with labels."],
+      ["Three buttons on the page", "USA only, + USA in part, or show all with labels."],
       ["Plain labels", "Says made in USA, USA in part, Says USA but…, Imported, Origin not stated."],
       ["Stays in your browser", "Runs on amazon.com only. No server, no account, no tracking."],
     ].map(([t, s]) => `<div style="margin:0 0 26px"><div style="font-size:24px;font-weight:700;margin-bottom:4px">${t}</div><div style="font-size:18px;color:#3a434d;line-height:1.4">${s}</div></div>`).join("")
-    await compose(art, "5-popup.png", W, H, band("The popup", "choose what to show; see what the labels mean") +
+    await compose(art, "5-popup.png", W, H, band("The popup", "what the labels mean, and the switch for every search") +
       `<div style="height:${H - BAND}px;background:#eef1f4;display:flex;align-items:center;justify-content:center;gap:80px;font-family:${FONT};color:#1d2329">
         <div style="width:470px">${why}</div>
         <img src="${png(popup)}" style="display:block;border-radius:10px;box-shadow:0 10px 34px rgba(10,49,97,.28);max-height:${H - BAND - 40}px">
@@ -180,7 +184,7 @@ async function compose(page, file, width, height, html) {
         <div><div style="font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1">Uncle Scan</div>
         <div style="font-size:17px;line-height:1.35;margin-top:12px;opacity:.9">Reads the fine print<br>on “Made in USA”</div></div>
       </div>`)
-    console.log("bar on the first picture: " + usaOnlyBar)
+    console.log("the box on the first picture: " + says)
   } finally {
     await close()
     await site.close()

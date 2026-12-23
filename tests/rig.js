@@ -59,24 +59,26 @@ async function chrome(dir = extension, {width = 1400, height = 1000, args = []} 
 // What Uncle Scan has put on a page of results.
 const state = page => page.evaluate(() => {
   const text = e => e ? e.textContent.replace(/\s+/g, " ").trim() : null
-  const bar = document.querySelector("#unclescan-bar")
-  const part = cls => { const e = bar && bar.querySelector(cls); return e && !e.hidden ? text(e) : null }
-  const seen = id => { const e = document.getElementById(id); return e ? e.getClientRects().length > 0 : null }
-  const cards = [...document.querySelectorAll('[data-component-type="s-search-result"][data-asin]')].filter(c => c.getAttribute("data-asin"))
+  const side = document.querySelector("#unclescan-side"), empty = document.querySelector("#unclescan-empty")
+  const part = cls => { const e = side && side.querySelector(".unclescan-" + cls); return e && !e.hidden ? text(e) : null }
+  const shown = e => e.getClientRects().length > 0
+  const told = (c, asin) => {
+    const b = c.querySelector(":scope > .unclescan-badge")
+    return {asin, badge: text(b), cls: b ? ([...b.classList].find(x => x.startsWith("unclescan-v-")) || "").slice(12) : null,
+      byTitle: b ? b.classList.contains("unclescan-by-title") : null, shown: shown(c), dim: c.classList.contains("unclescan-dim"),
+      lines: text(c.querySelector(":scope > .unclescan-lines")), tip: b ? b.title : null}
+  }
+  const asinOf = t => (/dp(?:\/|%2F|%252F)([A-Z0-9]{10})/.exec([t, ...t.querySelectorAll("a")].map(a => a.getAttribute("href") || "").join(" ")) || [])[1]
   return {
-    bar: part(".unclescan-stats"), reveal: part(".unclescan-reveal"), read: part(".unclescan-read"), note: part(".unclescan-note"),
-    mode: bar ? ((bar.querySelector(".unclescan-on") || {}).dataset || {}).mode || null : null,
-    more: bar && !bar.querySelector(".unclescan-more").hidden ? bar.querySelector(".unclescan-more").getAttribute("href") : null,
-    always: bar ? bar.querySelector(".unclescan-always input").checked : null,
-    seen: Object.fromEntries([...document.querySelectorAll("#search [id], #rhf")].filter(e => !/^unclescan/.test(e.id)).map(e => [e.id, seen(e.id)])),
-    cards: cards.map(c => {
-      const b = c.querySelector(":scope > .unclescan-badge")
-      return {asin: c.getAttribute("data-asin"), badge: text(b),
-        cls: b ? ([...b.classList].find(x => x.startsWith("unclescan-v-")) || "").slice(12) : null,
-        byTitle: b ? b.classList.contains("unclescan-by-title") : null,
-        shown: getComputedStyle(c).display != "none", dim: c.classList.contains("unclescan-dim"),
-        lines: text(c.querySelector(":scope > .unclescan-lines")), tip: b ? b.title : null}
-    }),
+    stats: part("stats"), go: part("go"), note: part("note"), message: empty ? text(empty) : null,
+    says: side ? Object.fromEntries([...side.querySelectorAll(".unclescan-tally li")].map(li => [text(li.lastChild), +text(li.firstChild)])) : null,
+    mode: side ? ((side.querySelector(".unclescan-on") || {}).dataset || {}).mode || null : null,
+    hides: side ? text(side.querySelector('[data-mode="all"] span')) : null,
+    more: side && !side.querySelector("a.unclescan-more").hidden ? side.querySelector("a.unclescan-more").getAttribute("href") : null,
+    always: side ? side.querySelector(".unclescan-always input").checked : null,
+    seen: Object.fromEntries([...document.querySelectorAll("#search [id], #rhf")].filter(e => !/^unclescan/.test(e.id)).map(e => [e.id, shown(e)])),
+    cards: [...document.querySelectorAll('[data-component-type="s-search-result"][data-asin]:not([data-asin=""])')].map(c => told(c, c.getAttribute("data-asin"))),
+    tiles: [...document.querySelectorAll(".unclescan-tile")].map(t => told(t, asinOf(t))), // sponsored items, wherever they stand
   }
 })
 

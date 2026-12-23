@@ -128,6 +128,24 @@ test("made in a US facility", () => {
   assert.deepEqual(tiers("Made in an FDA registered facility in the USA with globally sourced ingredients"), ["qualified"])
 })
 
+test("imported from where", () => {
+  const label = (rows, seller) => O.judgeProduct({texts: [], rows}, seller).label
+  const imported = [{key: "Import Designation", value: "Imported"}]
+  assert.equal(label(imported), "Imported, country not named")
+  assert.equal(label(imported, {shown: "x", country: "CN"}), "Imported, seller in China")
+  assert.equal(label(imported, {shown: "x", country: "HK"}), "Imported, seller in Hong Kong")
+  assert.equal(label(imported, {shown: "x", country: "US"}), "Imported, country not named")
+  assert.equal(label(imported.concat({key: "Country of Origin", value: "Vietnam"}), {shown: "x", country: "CN"}), "Made in Vietnam")
+  assert.equal(label([], {shown: "x", country: "CN"}), "Likely imported, seller in China")
+  assert.equal(O.judgeProduct({texts: [{field: "bullet", text: "Made overseas"}, {field: "bullet", text: "Manufactured in overseas"}], rows: []}).label, "Made abroad, country not named")
+  assert.equal(O.judgeProduct({texts: [{field: "bullet", text: "Not made in USA"}], rows: []}).label, "Not made in USA")
+  // a listing read earlier, once its seller is known
+  const before = O.judgeProduct({texts: [], rows: imported}), seller = {tier: "info", field: "seller", quote: "cozyy", note: "registered address not read yet"}
+  assert.equal(before.named, false)
+  const after = O.withSeller(before.findings.concat(seller), {name: "Yiwu Cozyy", country: "CN"})
+  assert.equal(after.label, "Imported, seller in China"); assert.equal(after.findings.filter(f => f.field == "seller").length, 1)
+})
+
 test("labelled rows", () => {
   const row = (k, v) => O.readRow(k, v).map(f => f.tier)
   assert.deepEqual(row("Import Designation", "Made in the USA"), ["usa"])
@@ -177,7 +195,7 @@ test("verdicts on whole listings (text taken from real Amazon pages, December 20
   // Kids' camera, B0BWDWNH5G: says nothing, but the maker and the seller are in Shenzhen.
   const camera = O.judgeProduct({texts: [{field: "title", text: "ESOXOFFORE Instant Print Camera for Kids"}],
     rows: [{key: "Manufacturer", value: "Shenzhen Aobaisen Electronic Technology Co.,Ltd."}]})
-  assert.equal(camera.verdict, "foreign"); assert.equal(camera.sure, false); assert.equal(camera.label, "Likely imported")
+  assert.equal(camera.verdict, "foreign"); assert.equal(camera.sure, false); assert.equal(camera.label, "Likely imported, maker in China")
   // Honey
   assert.equal(verdict([], [{key: "Country as Labeled", value: "United States"}, {key: "Region of Origin", value: "North America"}]), "usa")
   const honey = O.judgeProduct({texts: [], rows: [{key: "Country as Labeled", value: "Brazil"}]})

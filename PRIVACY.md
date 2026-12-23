@@ -21,18 +21,19 @@ In the browser's own storage for extensions (`chrome.storage.local`), on this de
 - **Listings it has read:** each one's Amazon ID, title (at most 160 characters), brand, seller ID, the
   verdict, the lines the verdict rests on, and when it was read. Kept 30 days, and at most about 3,000.
 - **Sellers whose page it has read:** each one's ID, name and country, and when. Kept 90 days.
-- **Your settings:** which filter is on, and whether every search page is checked by itself.
+- **Your settings:** the filter you pressed last, and whether every search page is checked by itself.
 
 Nothing is synced to your Google account. "Forget them" in the popup deletes the listings and sellers;
 removing the extension deletes everything.
 
 ## What it asks of the network
 
-- **By default, nothing.** It reads only the pages you open yourself.
-- **If you ask it to check every result** ("check all" in the bar on a search page, or "always" beside it, which
-  is "Check every search page by itself" in the popup), it asks amazon.com for each unread result's listing
-  page, and for the seller's page of listings that claim USA: one at a time, over HTTPS, without your sign-in
-  cookies. What comes back is read in your browser and kept as above. Nothing goes anywhere else.
+- **Until you press, nothing.** It reads only the pages you open yourself.
+- **If you ask it to check** (a filter in its box on a search page, a press on a label, or "Do this on every
+  search"), it asks amazon.com for the listing page of each item on the page not read yet, sponsored ones
+  included, and for the seller's page of listings that claim USA or say only "Imported": one at a time, over
+  HTTPS, without your sign-in cookies. What comes back is read in your browser and kept as above. Nothing goes
+  anywhere else.
 - **Links in its box** (the brand's import records on ImportYeti, the FTC's Made in USA page, an Amazon search)
   open only when you click them, and carry only the brand name or search words, as any link does.
 
@@ -57,7 +58,7 @@ advertising, and does not let anyone read them.
 
 - **storage:** to keep the verdicts and settings above in your browser.
 - **Access to `https://www.amazon.com/*`** (where its script runs): to read the Amazon pages you open and draw
-  its labels, bar and verdict box on them.
+  its labels, filter box and verdict box on them.
 
 ## Changes
 
