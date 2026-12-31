@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Uncle Scan",
-  "version": "0.2.0",
-  "description": "On Amazon, keeps only what says it is made in the USA, sponsored items too, and shows what each listing says about where it is made.",
+  "version": "0.3.0",
+  "description": "Made in USA, Germany, France, Italy…: on Amazon's American and European stores, keeps only what says it is made there.",
   "icons": {"16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png"},
   "permissions": ["storage"],
   "content_scripts": [
     {
-      "matches": ["https://www.amazon.com/*"],
-      "js": ["origin.js", "extract.js", "content.js"],
+      "matches": ["https://www.amazon.com/*", "https://www.amazon.co.uk/*", "https://www.amazon.de/*", "https://www.amazon.fr/*",
+        "https://www.amazon.it/*", "https://www.amazon.es/*", "https://www.amazon.nl/*", "https://www.amazon.se/*", "https://www.amazon.pl/*",
+        "https://www.amazon.com.be/*", "https://www.amazon.ie/*", "https://www.amazon.com.tr/*"],
+      "js": ["lands.js", "origin.js", "extract.js", "content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
     }

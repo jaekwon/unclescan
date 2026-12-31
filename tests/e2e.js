@@ -1,6 +1,7 @@
 // The extension in a real Chrome, against the stand-in store in site.js. No request leaves this machine.
 //   xvfb-run -a -s "-screen 0 1500x1200x24" node tests/e2e.js [part ...]
-// The parts share nothing (each has its own store and its own Chrome) and run at the same time.
+// The parts share nothing (each has its own store and its own Chrome) and run at the same time. Whatever name Chrome
+// asks for, www.amazon.de too, is this machine.
 const {serve, LISTINGS, ROBOT, NOTICE, ODD} = require("./site.js")
 const {chrome, copyOf, extensionId, waitFor, state, panel, sleep} = require("./rig.js")
 
@@ -104,8 +105,8 @@ const PARTS = {
     let s = await settled(page, labelled(N))
     ok("the box counts what the titles say", s.stats == ALL + " items on this page" && same(s.says, BY_TITLE), s.says)
     ok("a title's claim is labelled as the title's", card(s, "B0TESTUSA1").badge.includes("Title says made in USA \u00B7 check it") && card(s, "B0TESTUSA1").byTitle === true, card(s, "B0TESTUSA1"))
-    ok("a clothing card's title is read past the brand line", card(s, "B0TESTQUA1").cls == "usa", card(s, "B0TESTQUA1"))
-    ok("\"Assembled in USA\" is USA in part", card(s, "B0TESTASM1").cls == "qualified", card(s, "B0TESTASM1"))
+    ok("a clothing card's title is read past the brand line", card(s, "B0TESTQUA1").cls == "made", card(s, "B0TESTQUA1"))
+    ok("\"Assembled in USA\" is USA in part", card(s, "B0TESTASM1").cls == "part", card(s, "B0TESTASM1"))
     ok("\"Made in Peru\" is named as such", card(s, "B0TESTPER1").badge == "\u2715 Made in Peru", card(s, "B0TESTPER1"))
     ok("\"Designed in California\" settles nothing", /Not checked yet/.test(card(s, "B0TESTWEA1").badge) && /Designed in California/.test(card(s, "B0TESTWEA1").tip), card(s, "B0TESTWEA1"))
     ok("it offers the same search with \"made in usa\"", /k=skillet\+made\+in\+usa/.test(s.more || ""), s.more)
@@ -141,7 +142,7 @@ const PARTS = {
     const listing = await browser.newPage(), box = fn => waitFor(async () => { const p = await panel(listing); return p && fn(p) ? p : null })
     await listing.goto(site.origin + "/dp/B0TESTUSA1")
     let p = (await box(() => true)).value || {}
-    ok("the listing's page says what it claims", p.cls == "usa" && p.text.includes("Says made in USA") && /bullet: .*Made in USA at our Tennessee foundry/.test(p.text), p)
+    ok("the listing's page says what it claims", p.cls == "made" && p.text.includes("Says made in USA") && /bullet: .*Made in the USA at our Tennessee foundry/.test(p.text), p)
     ok("the box sits right under the title", p.underTitle === true)
     ok("the seller's address is not fetched; a link to it is offered", /registered address not read yet/.test(p.text) && p.links.some(l => /seller registered/.test(l.text) && /seller=SELLERUS01/.test(l.href)), p)
     ok("it links to the brand's import records and the FTC's cases", p.links.some(l => l.href == "https://www.importyeti.com/search?q=Ridge") && p.links.some(l => l.href.startsWith("https://www.ftc.gov/")), p.links)
@@ -151,14 +152,14 @@ const PARTS = {
     const seller = await browser.newPage()
     await seller.goto(site.origin + "/sp?seller=SELLERUS01")
     let got = await waitFor(() => seller.evaluate(() => { const e = document.querySelector("#unclescan-seller"); return e ? e.textContent : null }))
-    ok("the seller's page is noted: United States", got.ok && /registered in United States$/.test(got.value), got.value)
-    got = await box(x => /business address in the US/.test(x.text))
+    ok("the seller's page is noted: the USA", got.ok && /registered in the USA$/.test(got.value), got.value)
+    got = await box(x => /business address in the USA/.test(x.text))
     ok("the open listing takes the seller in and drops the link", got.ok && !got.value.links.some(l => /seller registered/.test(l.text)), got.value)
 
     // a "Made in USA" flag from a seller in Shenzhen
     await listing.goto(site.origin + "/dp/B0TESTLIE1")
     got = await box(x => x.text.includes("Eagle Flag"))
-    ok("before the seller is known the claim stands", got.ok && got.value.cls == "usa" && /registered address not read yet/.test(got.value.text), got.value)
+    ok("before the seller is known the claim stands", got.ok && got.value.cls == "made" && /registered address not read yet/.test(got.value.text), got.value)
     await seller.goto(site.origin + "/gp/help/seller/at-a-glance.html/ref=dp_merchant_link?ie=UTF8&seller=SELLERCN01&asin=B0TESTLIE1")
     got = await box(x => x.cls == "mixed")
     ok("once the seller's address is read: Says USA, but…", got.ok && /Says USA, but/.test(got.value.text) && /business address in China/.test(got.value.text), got.value)
@@ -177,10 +178,10 @@ const PARTS = {
 
     // the other layout, and claims that are not this listing's
     await listing.goto(site.origin + "/dp/B0TESTQUA1")
-    got = await box(x => x.cls == "qualified")
+    got = await box(x => x.cls == "part")
     ok("clothing layout: \"of imported and domestic material\" is USA in part", got.ok && /Import Designation: /.test(got.value.text) && /Origin: /.test(got.value.text), got.value)
     await listing.goto(site.origin + "/dp/B0TESTHON1")
-    got = await box(x => x.cls == "usa")
+    got = await box(x => x.cls == "made")
     ok("food layout: Country as Labeled: United States", got.ok && /Country as Labeled/.test(got.value.text), got.value)
     await listing.goto(site.origin + "/dp/B0TESTSIM1")
     got = await box(x => x.text.includes("Origin not stated"))
@@ -259,6 +260,66 @@ const PARTS = {
     ok("Forget them: the results page falls back to titles", same(s.says, BY_TITLE) && (await kept("Remembers 0 listings and 0 sellers.")).ok, s.says)
   },
 
+  // Jae, 2026-12-31: "can you make it work for europe too? each country."
+  async europe({site, browser, dir, ok, shot, background}) {
+    const at = (host, path) => `http://www.amazon.${host}:${site.port}${path}`, shop = async path => { const page = await browser.newPage(); await page.goto(at("de", path)); return page }
+    const box = page => page.evaluate(() => { const s = document.querySelector("#unclescan-side"); return s && {name: s.querySelector(".unclescan-name").textContent, land: s.querySelector("select").value, buttons: [...s.querySelectorAll(".unclescan-mode b")].map(b => b.textContent)} })
+    const pick = (page, code) => page.select("#unclescan-side select", code)
+    const page = await shop("/s?k=messer")
+    let s = await settled(page, labelled(10))
+    let b = await box(page)
+    ok("amazon.de looks for Germany, in a box of its own name", b.land == "DE" && b.name == "\u{1F1E9}\u{1F1EA} Onkel Scan" && b.buttons.join() == "Germany only,+ Germany in part,Show all", b)
+    ok("titles are judged for Germany", same(s.says, {"Title says made in Germany": 2, "Made in Italy": 1, "Not checked yet": 10}) && /k=messer\+made\+in\+germany/.test(s.more || ""), {says: s.says, more: s.more})
+    await shot(page, "europe-start")
+    await press(page, "strict")
+    s = await settled(page, x => atRest(x) && x.go == null, 25000)
+    ok("Germany only: what says so in German stays, results and sponsored", shownOf(s).join() == "B0TESTDE01,B0TESTDE02" && s.tiles.filter(t => t.shown).every(t => t.asin == "B0TESTDEA2"), shownOf(s))
+    ok("the rest is told apart: other countries, the EU at large, a German brand, the US listing's \"Imported\"", same(s.says, {"Says made in Germany": 3, "Germany in part": 1, "Says Germany, but\u2026": 1, "Made in Italy": 1, "Made in T\u00fcrkiye": 1,
+      "Made in Austria": 1, "Made in China": 1, "Made in the EU, country not named": 1, "Origin not stated": 3}), s.says)
+    ok("\"Weitere Ergebnisse\" goes like \"More results\"", ["more-1", "more-2", "more-3"].every(id => s.seen[id] === false) && s.seen["results-header"], s.seen)
+    await shot(page, "europe-germany")
+
+    const other = await shop("/s?k=messer") // a second tab, which follows
+    await until(other, labelled(10)); await page.bringToFront()
+    let mark = site.asked.length
+    await pick(page, "AT")
+    s = await settled(page, x => x.says["Says made in Austria"])
+    await sleep(900)
+    b = await box(page)
+    ok("Austria picked, which has no Amazon of its own: judged anew at once, and nothing asked", shownOf(s).join() == "B0TESTDE07" && background(mark).length == 0 && b.buttons[0] == "Austria only" && s.says["Made in Germany"] == 4 && s.says["Germany in part"] == 1, {b, says: s.says, asked: background(mark)})
+    ok("the other tab follows", (await waitFor(async () => (await box(other)).land == "AT")).ok, await box(other))
+    ok("with nothing left it says which country, and offers that search", await pick(page, "PT").then(() => until(page, x => /^None of these 13 items says made in Portugal\./.test(x.message || ""))).then(r => r.ok && /k=messer\+made\+in\+portugal/.test(r.value.more)), (await state(page)).message)
+    mark = site.asked.length
+    await pick(page, "EUROPE")
+    s = await settled(page, x => atRest(x) && x.go == null && x.says["Says made in Italy"], 15000)
+    ok("anywhere in Europe: the EU and each country in it count, T\u00fcrkiye and China do not", shownOf(s).join() == "B0TESTDE01,B0TESTDE02,B0TESTDE06,B0TESTDE07,B0TESTDE08", shownOf(s))
+    ok("only what that opens up is asked for: the Italian listing and its seller", background(mark).map(a => a.path).join() == "/dp/B0TESTDE08,/sp?seller=SELLERIT01", background(mark).map(a => a.path))
+    await shot(page, "europe-anywhere")
+    await page.reload()
+    ok("the pick is remembered for amazon.de", (await waitFor(async () => (await box(page)).land == "EUROPE")).ok, await box(page))
+    await pick(page, "DE")
+
+    const listing = await shop("/dp/B0TESTDE03"), shows = fn => waitFor(async () => { const p = await panel(listing); return p && fn(p) ? p : null })
+    let p = await shows(x => /Says Germany, but/.test(x.text))
+    ok("a listing's page speaks of Germany; US import records and FTC cases stay in the US", p.ok && p.value.links.map(l => l.text).join() == "Look for ones made in Germany \u2192" && /business address in China/.test(p.value.text), p.value)
+    await shot(listing, "europe-listing")
+    const seller = await shop("/-/en/sp?seller=SELLERCN02")
+    const note = q => waitFor(() => q.evaluate(() => (document.querySelector("#unclescan-seller") || {}).textContent))
+    p = await note(seller)
+    ok("a seller's page in another language is read: the country is in its address", p.ok && p.value == "Onkel Scan noted: this seller's business is registered in China. A listing of theirs that says \u201cmade in Germany\u201d will be marked \u201cSays Germany, but\u2026\u201d", p.value)
+    await seller.goto(at("de", "/sp?seller=SELLERIT01"))
+    p = await note(seller)
+    ok("a seller elsewhere in Europe is no contradiction", p.ok && p.value == "Onkel Scan noted: this seller's business is registered in Italy", p.value)
+
+    const starts = {com: "USA", "co.uk": "UK", de: "Germany", fr: "France", it: "Italy", es: "Spain", nl: "Netherlands", se: "Sweden", pl: "Poland", "com.be": "Belgium", ie: "Ireland", "com.tr": "T\u00fcrkiye"}
+    const got = Object.fromEntries(await Promise.all(Object.keys(starts).map(async host => {
+      const tab = await browser.newPage()
+      await tab.goto(at(host, "/s?k=mug"))
+      return [host, ((await waitFor(() => box(tab), 25000)).value || {}).buttons]
+    })))
+    ok("each store starts with its own country", Object.entries(starts).every(([host, name]) => got[host] && got[host][0] == name + " only"), got)
+  },
+
   async refusals({site, browser, dir, ok, shot, background}) {
     const open = async q => { const page = await browser.newPage(); await page.goto(site.origin + "/s?k=" + q); await until(page, x => x.stats && x.tiles.length == 9 && x.cards.every(c => c.badge)); return page }
     const always = page => page.click("#unclescan-side .unclescan-always input")
@@ -315,8 +376,8 @@ async function run(name) {
     good ? count.passed++ : count.failed++
     lines.push((good ? "ok    " : "FAIL  ") + what + (good || detail === undefined ? "" : "\n        " + JSON.stringify(detail)))
   }
-  const site = await serve(), dir = copyOf(m => { m.content_scripts[0].matches = [site.origin + "/*"] })
-  const {browser, close} = await chrome(dir)
+  const site = await serve(), dir = copyOf(m => { const c = m.content_scripts[0]; c.matches = c.matches.map(x => x.replace("https:", "http:")).concat(site.origin + "/*") })
+  const {browser, close} = await chrome(dir, {args: ["--host-resolver-rules=MAP * 127.0.0.1"]})
   const background = (from = 0) => site.asked.slice(from).filter(a => a.background)
   // With UNCLESCAN_SHOTS=1 the run also leaves pictures in tests/out, to look the pages over by eye.
   const shot = async (page, file) => { if (!process.env.UNCLESCAN_SHOTS) return; fs.mkdirSync(out, {recursive: true}); await page.bringToFront(); await page.screenshot({path: path.join(out, file + ".png")}) }

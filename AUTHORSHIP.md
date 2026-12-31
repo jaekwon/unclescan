@@ -4,9 +4,9 @@ Uncle Scan exists because Jae Kwon asked how to find only goods that are actuall
 said a browser extension or APIs were fine if needed. The want, and the leave to build, are his.
 
 Everything in this repo was written by Claude (Anthropic's model, run through Claude Code as Jae's assistant)
-on 2026-12-20, 21 and 22 (Pacific), at the prompts below. Commits name Claude in a `Co-Authored-By`
-line. This file is the record of who did what: his prompts verbatim, what each set, and what Claude decided on
-its own.
+on 2026-12-20, 21, 22 and 31 (Pacific), at the prompts below. Commits up to 0.2.0 name Claude in a
+`Co-Authored-By` line; by his rule later ones carry none. This file is the record of who did what: his prompts
+verbatim, what each set, and what Claude decided on its own.
 
 ## Jae's prompts, verbatim, in order (times in UTC)
 
@@ -72,6 +72,19 @@ hidden. Changed in 0.1.3, below.
 
 Set (0.2.0): the box in the left column and its size; nothing goes before a press; an import says from where;
 sponsored items are labelled and checked like results.
+
+**11.** 2026-12-28, 01:55, and again 2026-12-31, 09:04:
+
+> ok how do i publish this on google step me through
+
+Set: nothing in the code; the steps of the upload, one at a time.
+
+**12.** 2026-12-31, 09:08, before the upload:
+
+> wait, can you make it work for europe too? each country. and i'm guessing amazon isn't in korea
+
+Set (0.3.0): every Amazon store in Europe, each looking for its own country's goods. He guessed right about Korea:
+Amazon has no store there, so Korea is a country to pick, not a store.
 
 ## Standing rules of his that shaped the work
 
@@ -156,6 +169,21 @@ For the box in the left column (prompts 6 to 10, 0.2.0):
 - **A press on one label** checks that item alone and answers there. A double press counts as one.
 - **The filters left the popup**; they are on the page.
 
+For Europe (prompt 12, 0.3.0):
+
+- **A country to pick**, in the box on every store, amazon.com too: most of Europe's countries have no Amazon of their
+  own, and "each country" should not stop at the eleven that have one.
+- **What a listing says is kept apart from what the shopper wants.** The reader notes who names which country; the
+  verdict is worked out for the country picked, so another pick judges again what was read without asking for it again.
+- **Nine languages, by rules, on the device.** No translation service: nothing leaves the browser.
+- **"Made in the EU" is not "Made in Germany"**, and says so. A seller elsewhere in Europe does not contradict a European
+  claim. "Imported" alone counts only for the USA: on European pages it is a word copied from the US listing.
+- **The words were learned from public collections** of listings, XMarket and Amazon Berkeley Objects, 65,000 in all, on
+  the test machine: samples read by eye, one product's languages held against each other, and every listing's US
+  verdict compared with 0.2.0's. The collections are not in this repo; single sentences of the second are in the tests.
+- **The box's name** is the local uncle's (Onkel, Oncle, Zio, Tío, Oom, Wuj Scan; Scan Amca). Its words stay English.
+- **The README's last sections** (rules, privacy, install, tests, files, license), lost by Claude's slip in 0.2.0, are back.
+
 ## Not done, and said so
 
 - He loaded it into his Brave himself on 2026-12-20 (his own command and his own drag). Claude has not seen
@@ -163,4 +191,6 @@ For the box in the left column (prompts 6 to 10, 0.2.0):
 - The final build was not run against Amazon itself: after the notice above, only the stand-in store and the
   pages already saved were used. The first build's run on Amazon did label a real page of 48 results.
 - Reading buyers' reviews was never seen working: the saved pages carry no reviews (Amazon loads them later).
-- Other stores (Walmart, eBay, Etsy, Target, Home Depot) are not covered.
+- The European stores themselves were never visited: only a stand-in German store, twelve recorded result pages (one of
+  amazon.es) and two recorded amazon.es listings.
+- Amazon's stores outside America and Europe, and other shops (Walmart, eBay, Etsy, Target, Home Depot), are not covered.

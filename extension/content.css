@@ -24,8 +24,8 @@
 }
 .unclescan-badge:hover { filter: brightness(.96); }
 .unclescan-badge:focus-visible { outline: 2px solid #007185; outline-offset: 1px; }
-.unclescan-badge.unclescan-v-usa { background: #e3f4e6; border-left-color: #1a7f37; color: #0b4a1e; }
-.unclescan-badge.unclescan-v-qualified { background: #fff4d6; border-left-color: #b98900; color: #5c4400; }
+.unclescan-badge.unclescan-v-made { background: #e3f4e6; border-left-color: #1a7f37; color: #0b4a1e; }
+.unclescan-badge.unclescan-v-part { background: #fff4d6; border-left-color: #b98900; color: #5c4400; }
 .unclescan-badge.unclescan-v-mixed { background: #ffe9d6; border-left-color: #c45500; color: #6b2e00; }
 .unclescan-badge.unclescan-v-foreign { background: #fde8e8; border-left-color: #b12704; color: #6e1a05; }
 .unclescan-badge.unclescan-v-unstated { background: #f0f2f2; border-left-color: #8a8f98; color: #3d4249; }
@@ -48,9 +48,9 @@
 .unclescan-line { margin: 0 0 3px; padding-left: 8px; border-left: 3px solid #c8ccd1; overflow-wrap: anywhere; }
 .unclescan-line b { font-weight: 700; }
 .unclescan-line i { color: #565959; font-style: normal; }
-.unclescan-line.unclescan-t-usa { border-left-color: #1a7f37; }
-.unclescan-line.unclescan-t-qualified { border-left-color: #b98900; }
-.unclescan-line.unclescan-t-foreign, .unclescan-line.unclescan-t-notusa { border-left-color: #b12704; }
+.unclescan-line.unclescan-t-made { border-left-color: #1a7f37; }
+.unclescan-line.unclescan-t-part, .unclescan-line.unclescan-t-step { border-left-color: #b98900; }
+.unclescan-line.unclescan-t-foreign, .unclescan-line.unclescan-t-not { border-left-color: #b12704; }
 .unclescan-line.unclescan-t-hint { border-left-color: #c45500; }
 
 /* the box under a listing's title */
@@ -66,8 +66,8 @@
   color: #0f1111;
   font: 400 13px/1.45 "Amazon Ember", Arial, sans-serif;
 }
-.unclescan-panel.unclescan-v-usa { border-left-color: #1a7f37; background: #f3faf4; }
-.unclescan-panel.unclescan-v-qualified { border-left-color: #b98900; background: #fffaea; }
+.unclescan-panel.unclescan-v-made { border-left-color: #1a7f37; background: #f3faf4; }
+.unclescan-panel.unclescan-v-part { border-left-color: #b98900; background: #fffaea; }
 .unclescan-panel.unclescan-v-mixed { border-left-color: #c45500; background: #fff5ec; }
 .unclescan-panel.unclescan-v-foreign { border-left-color: #b12704; background: #fdf3f3; }
 .unclescan-panel .unclescan-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -83,8 +83,8 @@
 
 /* judged by the title alone: lighter, dashed, until the listing itself is read */
 .unclescan-badge.unclescan-by-title { background: #fff; border: 1px dashed currentColor; border-left: 4px solid currentColor; font-weight: 400; }
-.unclescan-badge.unclescan-by-title.unclescan-v-usa { color: #1a7f37; }
-.unclescan-badge.unclescan-by-title.unclescan-v-qualified { color: #8a6500; }
+.unclescan-badge.unclescan-by-title.unclescan-v-made { color: #1a7f37; }
+.unclescan-badge.unclescan-by-title.unclescan-v-part { color: #8a6500; }
 .unclescan-badge.unclescan-by-title.unclescan-v-foreign { color: #b12704; }
 .unclescan-badge.unclescan-by-title.unclescan-v-unstated { color: #6b7178; }
 
@@ -142,6 +142,8 @@
 .unclescan-side button { all: unset; display: block; box-sizing: border-box; width: 100%; cursor: pointer; }
 .unclescan-side button:focus-visible { outline: 3px solid #007185; outline-offset: 1px; }
 .unclescan-side .unclescan-name { margin: 0 0 9px; font-size: 17px; font-weight: 700; }
+.unclescan-side .unclescan-pick { display: flex; align-items: center; gap: 7px; margin: 0 0 9px; padding: 0; color: inherit; font: inherit; font-weight: 700; white-space: nowrap; }
+.unclescan-side .unclescan-pick select { all: revert; flex: 1; min-width: 0; margin: 0; padding: 4px 6px; border: 1px solid #888c8c; border-radius: 6px; background: #fff; color: #0f1111; font: inherit; cursor: pointer; }
 .unclescan-side .unclescan-mode { margin: 0 0 7px; padding: 9px 12px; border: 2px solid #aab7b8; border-radius: 8px; background: #fff; }
 .unclescan-side .unclescan-mode b { display: block; font-size: 16px; font-weight: 700; }
 .unclescan-side .unclescan-mode span { display: block; color: #565959; font-size: 12px; }
@@ -161,8 +163,8 @@
 .unclescan-side .unclescan-tally { margin: 0 0 10px; padding: 0; list-style: none; }
 .unclescan-side .unclescan-tally li { display: flex; gap: 8px; margin: 0; padding: 2px 0 2px 8px; border-left: 4px solid #c8ccd1; list-style: none; }
 .unclescan-side .unclescan-tally b { min-width: 22px; text-align: right; font-weight: 700; }
-.unclescan-side .unclescan-k-usa { border-left-color: #1a7f37 !important; font-weight: 700; }
-.unclescan-side .unclescan-k-qualified { border-left-color: #b98900 !important; }
+.unclescan-side .unclescan-k-made { border-left-color: #1a7f37 !important; font-weight: 700; }
+.unclescan-side .unclescan-k-part { border-left-color: #b98900 !important; }
 .unclescan-side .unclescan-k-mixed { border-left-color: #c45500 !important; }
 .unclescan-side .unclescan-k-foreign, .unclescan-side .unclescan-k-failed { border-left-color: #b12704 !important; }
 .unclescan-side .unclescan-always { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }

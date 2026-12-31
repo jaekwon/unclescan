@@ -90,19 +90,14 @@
     return {asin, title, brand, sellerId, sellerShown, amazonSells, texts, rows, reviews}
   }
 
-  // The seller's own page: "Business Name:", "Business Address:" and its lines, the last one a country code.
+  // The seller's own page: labels in bold, in the store's language, the first of them the business name; the address in
+  // indented lines, the last one a country code.
   function seller(doc) {
     const box = doc.querySelector("#page-section-detail-seller-info")
     if (!box) return null
-    const spans = [...box.querySelectorAll("span")].filter(s => !s.querySelector("span")).map(words).filter(Boolean)
-    let name = null
-    const address = []
-    for (let i = 0; i < spans.length; i++) {
-      if (/^business name:?$/i.test(spans[i])) name = spans[i + 1] && !/^business address:?$/i.test(spans[i + 1]) ? spans[i + 1] : null
-      if (/^business address:?$/i.test(spans[i])) { address.push(...spans.slice(i + 1)); break }
-    }
-    const last = address[address.length - 1] || ""
-    return {name, address, country: /^[A-Z]{2}$/.test(last) ? last : null}
+    const label = box.querySelector(".a-text-bold"), lines = [...box.querySelectorAll(".indent-left")].map(words).filter(Boolean)
+    const last = lines[lines.length - 1]
+    return {name: label ? words(label.nextElementSibling) || null : null, country: /^[A-Z]{2}$/.test(last) ? last : null}
   }
 
   // ---- a page of search results ----

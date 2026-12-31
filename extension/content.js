@@ -1,7 +1,8 @@
 // content.js: Uncle Scan on Amazon's pages.
 //
-// On a page of results every item, sponsored ones too, gets a label, and a box in the left column holds the
-// filters. Nothing is hidden, and nothing is asked of Amazon, until the shopper presses a filter or has ticked
+// It looks for goods made in one country: the store's own (Germany on amazon.de) until the shopper picks another.
+// On a page of results every item, sponsored ones too, gets a label, and a box in the left column holds that choice
+// and the filters. Nothing is hidden, and nothing is asked of Amazon, until the shopper presses a filter or has ticked
 // "every search". Then each item's page is read in the background, one request at a time, and what does not pass
 // goes. On a listing's own page it reads everything the listing says, shows it, and remembers the verdict. On a
 // seller's page it notes where the business is registered.
@@ -10,20 +11,26 @@
 // unticks "every search". It never retries by itself.
 ;(function () {
   "use strict"
-  const O = globalThis.UncleScanOrigin, X = globalThis.UncleScanExtract
-  if (!O || !X || window.top !== window || globalThis.__unclescanRunning) return
+  const L = globalThis.UncleScanLands, O = globalThis.UncleScanOrigin, X = globalThis.UncleScanExtract
+  if (!L || !O || !X || window.top !== window || globalThis.__unclescanRunning) return
   globalThis.__unclescanRunning = true
 
+  const STORES = {com: "US", "co.uk": "GB", de: "DE", fr: "FR", it: "IT", es: "ES", nl: "NL", se: "SE", pl: "PL", "com.be": "BE", ie: "IE", "com.tr": "TR"}
+  const HOME = STORES[location.hostname.replace(/^www\.amazon\./, "")] || "US"
+  const NAME = {DE: "Onkel Scan", SE: "Onkel Scan", FR: "Oncle Scan", IT: "Zio Scan", ES: "T\u00EDo Scan", NL: "Oom Scan", PL: "Wuj Scan", TR: "Scan Amca"}[HOME] || "Uncle Scan"
+  let want = HOME, J = O.judgeFor(want, HOME) // the country asked for, and the judge of what is said for it
+
   const DAY = 864e5
-  const READER = 3 // raise when origin.js or extract.js reads something new: remembered readings are then dropped
+  const READER = 4 // raise when origin.js or extract.js reads something new: remembered readings are then dropped
   const KEEP = {listing: 30 * DAY, seller: 90 * DAY}
   const GAP = 400 // ms between background requests, one at a time
-  const MODES = [["strict", "USA only", "checks every item, hides the rest"],
-    ["lenient", "+ USA in part", "keeps \u201Cassembled in USA\u201D too"], ["all", "Show all", "hides nothing"]]
-  const RISK = "Checking opens each item's page in the background, and its seller's if it only says \u201CImported\u201D: " +
+  const MODES = {strict: () => [L.name(want) + " only", "checks every item, hides the rest"],
+    lenient: () => ["+ " + L.name(want) + " in part", "keeps \u201Cassembled in " + L.where(want) + "\u201D too"], all: () => ["Show all", "hides nothing"]}
+  const RISK = "Checking opens each item's page in the background, and its seller's to test a claim or to place an import: " +
     "about a second each, without your sign-in. Amazon's Conditions of Use forbid automated tools; if it answers with a robot check, this stops."
 
   // ---- what is kept between pages ----
+  const PAGE = HOME == "US" ? "p:" : "p:" + HOME + ":", SELLER = "s:", WANT = "want:" + HOME // the same goods read differently in each store
   const mem = new Map()
   async function load(keys) {
     try { return await chrome.storage.local.get(keys) } catch (err) {
@@ -45,7 +52,7 @@
   const good = (rec, keep) => !!rec && Date.now() - rec.at < keep
   const goodListing = rec => good(rec, KEEP.listing) && rec.v == READER
   // What is kept is what was read; the verdict is worked out anew, so a better label reaches old readings too.
-  const recall = rec => Object.assign({}, rec, O.judge(rec.findings), rec.findings.length ? {} : {why: rec.why})
+  const recall = rec => Object.assign({}, rec, J.judge(rec.findings), rec.findings.length ? {} : {why: rec.why})
 
   let mode = "all" // what this page shows. A page starts with everything on it.
   let auto = false // "every search": each page of results starts by itself, with the filter picked last
@@ -67,32 +74,35 @@
   }
   async function sellerKnown(id) {
     if (!id) return null
-    const hit = (await load(["s:" + id]))["s:" + id]
+    const hit = (await load([SELLER + id]))[SELLER + id]
     return good(hit, KEEP.seller) ? hit : null
   }
   async function sellerFetched(id) {
     const doc = await fetchPage("/sp?seller=" + encodeURIComponent(id)), s = doc && X.seller(doc)
     if (doc && !s) throw new Error("the answer was not a seller's page")
     const rec = {at: Date.now(), name: s ? s.name : null, country: s ? s.country : null}
-    await save("s:" + id, rec)
+    await save(SELLER + id, rec)
     return rec
   }
 
   // Imported, and the listing does not say from where.
   const nowhere = v => v.verdict == "foreign" && !v.named
+  // Says it is made where he wants it: where its seller sits tests that.
+  const claims = v => O.shows("lenient", v.verdict)
   // A listing's verdict from its page. ask: its seller's page may be asked for where that settles something: a claim
-  // of USA to test, or an import from nowhere ("later" leaves those; a run comes back to them when all is read).
+  // to test, or an import from nowhere ("later" leaves those; a run comes back to them when all is read).
   async function examine(p, ask) {
-    const first = O.judgeProduct(p, p.amazonSells ? {amazon: true} : null)
+    const first = J.judgeProduct(p, p.amazonSells ? {amazon: true} : null)
     if (!p.sellerId) return Object.assign(first, {sellerRead: p.amazonSells})
     let s = await sellerKnown(p.sellerId)
-    if (!s && ask && (O.shows("lenient", first.verdict) || (ask != "later" && nowhere(first)))) s = await sellerFetched(p.sellerId)
-    if (s) return Object.assign(O.judgeProduct(p, {shown: p.sellerShown, name: s.name, country: s.country}), {sellerRead: true})
-    first.findings.push({tier: "info", field: "seller", quote: p.sellerShown || p.sellerId, note: "registered address not read yet"})
+    if (!s && ask && (claims(first) || (ask != "later" && nowhere(first)))) s = await sellerFetched(p.sellerId)
+    if (s) return Object.assign(J.judgeProduct(p, {shown: p.sellerShown, name: s.name, country: s.country}), {sellerRead: true})
+    first.findings.push({say: "info", field: "seller", quote: p.sellerShown || p.sellerId, note: "registered address not read yet"})
     return Object.assign(first, {sellerRead: false})
   }
-  const record = (asin, p, result) => Object.assign({v: READER, at: Date.now(), asin, brand: p.brand,
-    sellerId: p.sellerId, title: (p.title || "").slice(0, 160)}, result)
+  // Judged once more: he may have picked another country while the page was on its way.
+  const record = (asin, p, result) => recall(Object.assign({v: READER, at: Date.now(), asin, brand: p.brand,
+    sellerId: p.sellerId, title: (p.title || "").slice(0, 160)}, result))
 
   // ---- small page-building helpers (page text goes in as text, never as markup) ----
   function el(tag, cls, text) {
@@ -126,17 +136,17 @@
     for (const f of v.findings) {
       const line = el("div", "unclescan-line unclescan-t-" + f.tier)
       line.append(el("b", null, f.field + ": "), el("span", null, "\u201C" + f.quote + "\u201D"))
-      if (f.note) line.append(el("i", null, " (" + f.note + ")"))
+      if (f.remark) line.append(el("i", null, " (" + f.remark + ")"))
       box.append(line)
     }
     return box
   }
   const tip = v => v.label + (v.why ? "\n" + v.why : "") + (v.findings.length ? "\n" : "") +
-    v.findings.map(f => "\u2022 " + f.field + ": \u201C" + f.quote + "\u201D" + (f.note ? " (" + f.note + ")" : "")).join("\n")
+    v.findings.map(f => "\u2022 " + f.field + ": \u201C" + f.quote + "\u201D" + (f.remark ? " (" + f.remark + ")" : "")).join("\n")
   const flagged = v => v.findings.some(f => f.flag)
 
   // =================== a page of results ===================
-  // asin -> {asin, cards, byTitle, first, asked, rec, state: title|queued|reading|read|failed, seller: null|queued|reading|failed, error}
+  // asin -> {asin, title, cards, byTitle, first, asked, rec, state: title|queued|reading|read|failed, seller: null|queued|reading|failed, error}
   const items = new Map()
   const adopted = new Set() // what carries a label: Amazon's results, and the products in the strips around them
   let running = false // his press, or auto, is having the page checked
@@ -149,10 +159,10 @@
   const unknown = item => !item.rec && item.byTitle.verdict == "unstated"
   // Worth reading, unless the title already names another country.
   const unread = item => !item.rec && !(item.byTitle.verdict == "foreign" && item.byTitle.named)
-  // Read, imported, from nowhere, and its seller's address might tell.
-  const vague = item => !!item.rec && nowhere(item.rec) && !!item.rec.sellerId && !item.rec.sellerRead
+  // Read, and its seller's address might tell more: imported from nowhere, or a claim not tested yet.
+  const vague = item => !!item.rec && (nowhere(item.rec) || claims(item.rec)) && !!item.rec.sellerId && !item.rec.sellerRead
 
-  // The next to ask about: what he pressed on; listings before sellers; titles that claim USA; then what he sees,
+  // The next to ask about: what he pressed on; listings before sellers; titles that claim it; then what he sees,
   // from the top of the window down; then what is out of sight; then what is scrolled past.
   function take() {
     let best = null, least = Infinity
@@ -183,7 +193,7 @@
     try {
       const doc = await fetchPage("/dp/" + item.asin)
       if (!doc) {
-        item.rec = Object.assign({v: READER, at: Date.now(), asin: item.asin, findings: []}, O.judge([]), {why: "Amazon has no page for it"})
+        item.rec = Object.assign({v: READER, at: Date.now(), asin: item.asin, findings: []}, J.judge([]), {why: "Amazon has no page for it"})
       } else {
         const p = X.product(doc)
         if (!p.title) throw new Error("the answer was not a listing") // never remembered as "does not say"
@@ -191,7 +201,7 @@
       }
       item.state = "read"; bad = 0
       if (vague(item) && (running || item.asked)) item.seller = "queued"
-      await save("p:" + item.asin, item.rec)
+      await save(PAGE + item.asin, item.rec)
     } catch (err) { item.state = "failed"; refused(item, err) }
   }
   async function readAddress(item) {
@@ -204,12 +214,12 @@
       if (item.seller == "reading") item.seller = null
     } catch (err) { item.seller = "failed"; refused(item, err) }
   }
-  // One seller's address, known now: everything of theirs that came from nowhere is judged again.
+  // One seller's address, known now: everything of theirs that it might tell of is judged again.
   function settle(id, s) {
     for (const item of items.values()) if (vague(item) && item.rec.sellerId == id) {
-      item.rec = Object.assign({}, item.rec, O.withSeller(item.rec.findings, {name: s.name, country: s.country}), {sellerRead: true})
+      item.rec = Object.assign({}, item.rec, J.withSeller(item.rec.findings, {name: s.name, country: s.country}), {sellerRead: true})
       item.seller = null
-      save("p:" + item.asin, item.rec)
+      save(PAGE + item.asin, item.rec)
     }
   }
   function refused(item, err) {
@@ -259,6 +269,18 @@
     else checkAll(true)
   }
 
+  // Another country: everything read so far is judged for it. That asks nothing; what it leaves open a filter goes on with.
+  function aim(code) {
+    want = code; J = O.judgeFor(want, HOME)
+    for (const item of items.values()) {
+      item.byTitle = J.judgeTitle(item.title); item.first = J.claims(item.title)
+      if (item.rec) item.rec = recall(item.rec)
+    }
+    if (mode == "all" || halted) paint()
+    else checkAll(true)
+    if (shownProduct) listing(true).catch(() => {})
+  }
+
   async function sweep() {
     const found = X.items(document), here = new Set(found.map(f => f.box)), added = []
     for (const box of adopted) if (!here.has(box)) release(box)
@@ -268,7 +290,7 @@
       if (was) release(box) // Amazon put another product into the same box
       let item = items.get(asin)
       if (!item) {
-        item = {asin, cards: new Set(), byTitle: O.judgeTitle(title), first: O.claims(title), asked: false, rec: null, state: "title", seller: null, error: null}
+        item = {asin, title, cards: new Set(), byTitle: J.judgeTitle(title), first: J.claims(title), asked: false, rec: null, state: "title", seller: null, error: null}
         items.set(asin, item); added.push(item)
       }
       item.cards.add(box); adopted.add(box)
@@ -277,8 +299,8 @@
     }
     paint() // every time: strips and headings load late, long after the last result
     if (!added.length) return
-    const hits = await load(added.map(i => "p:" + i.asin))
-    for (const item of added) if (goodListing(hits["p:" + item.asin]) && !item.rec) { item.rec = recall(hits["p:" + item.asin]); item.state = "read" }
+    const hits = await load(added.map(i => PAGE + i.asin))
+    for (const item of added) if (goodListing(hits[PAGE + item.asin]) && !item.rec) { item.rec = recall(hits[PAGE + item.asin]); item.state = "read" }
     paint()
     if (auto && !halted) checkAll(false)
   }
@@ -291,7 +313,7 @@
   // What Uncle Scan cannot judge (a banner without a product, a video or a frame it may not read) and strips with
   // nothing left in them: put away while a filter is on, with "More results", headings over nothing, and the
   // recommendations at the foot.
-  const MORE = /^(more results|m\u00E1s resultados)\b/i
+  const MORE = /^(more results|(weitere|mehr) ergebnisse|(plus de|autres) r\u00E9sultats|(altri|pi\u00F9) risultati|m\u00E1s resultados|meer resultaten|fler resultat|wi\u0119cej wynik\u00F3w|daha fazla sonu\u00E7)(?!\p{L})/iu
   const ADVERT = '.AdHolder, video, iframe, [cel_widget_id*="SAFE_FRAME"], [cel_widget_id^="ape-"], [data-component-type^="sbv-"], [data-component-type="s-searchgrid-carousel"]'
   const KEPT = ".unclescan-tile:not(.unclescan-out)" // a product in a strip that passes, or is not checked yet
 
@@ -326,7 +348,7 @@
 
   function drawBadge(card, item) {
     const v = verdictOf(item), dark = unknown(item)
-    const sig = [item.asin, item.state, item.seller, v.label, v.at, item.error, item.asked].join("|")
+    const sig = [item.asin, item.state, item.seller, want, v.label, v.at, item.error, item.asked].join("|")
     let badge = card.querySelector(":scope > .unclescan-badge")
     if (badge && badge.__sig == sig) return
     if (!badge) {
@@ -349,7 +371,7 @@
   }
   function answer(v) {
     const box = lines(v)
-    if (nowhere(v) && v.brand) box.append(records(v.brand))
+    if (HOME == "US" && nowhere(v) && v.brand) box.append(records(v.brand))
     return box
   }
   function badgeClicked(card) {
@@ -358,11 +380,11 @@
     const open = card.querySelector(":scope > .unclescan-lines")
     if (open) return open.remove()
     card.querySelector(":scope > .unclescan-badge").after(answer(verdictOf(item)))
-    if (vague(item)) checkOne(item) // imported from where? its seller may tell
+    if (vague(item)) checkOne(item) // imported from where? is the claim true? its seller may tell
   }
 
   // Runs on every change of the page, so nothing in it may touch the page when there is nothing new to say.
-  const KINDS = ["usa", "qualified", "mixed", "foreign", "unstated", "failed", "unread"]
+  const KINDS = ["made", "part", "mixed", "foreign", "unstated", "failed", "unread"]
   function paint() {
     if (!adopted.size) { // not a page of results
       for (const e of [side, holder, empty]) if (e) e.remove()
@@ -394,12 +416,17 @@
     drawEmpty(n)
   }
 
-  function searchUsa() {
+  // The same search in the words sellers there put into their titles.
+  const SAID = {US: "made in usa", GB: "made in uk", NL: "made in holland", TR: "made in turkey", CZ: "made in czech republic"}
+  const AT_HOME = {FR: "fabriqu\u00E9 en france", ES: "fabricado en espa\u00F1a"}
+  function search(k) {
+    const next = new URL("/s", location.origin), text = k + " " + (want == HOME && AT_HOME[want] || SAID[want] || "made in " + L.name(want).toLowerCase())
+    next.searchParams.set("k", text)
+    return {href: next.href, text: "Search \u201C" + text + "\u201D\u00A0\u2192"}
+  }
+  function searchMade() {
     const k = new URL(location.href).searchParams.get("k") || ""
-    if (!k || /made in (the )?usa/i.test(k)) return null
-    const next = new URL("/s", location.origin)
-    next.searchParams.set("k", k + " made in usa")
-    return {href: next.href, text: "Search \u201C" + k + " made in usa\u201D \u2192"}
+    return !k || J.claims(k) ? null : search(k.replace(/ (?:made in|fabriqu\u00E9 en|fabricado en) .*$/i, ""))
   }
 
   // ---- the box: on top of Amazon's own left column ----
@@ -408,18 +435,24 @@
   function build() {
     holder = el("div"); holder.id = "unclescan-holder"
     side = el("div", "unclescan-side"); side.id = "unclescan-side"
+    const pick = el("label", "unclescan-pick", "Made in "), land = el("select")
+    const option = ([code, name]) => { const o = el("option", null, name); o.value = code; return o }
+    const group = (name, lands) => { const g = el("optgroup"); g.label = name; g.append(...lands.filter(l => l[0] != HOME).map(option)); return g }
+    land.append(option([HOME, L.name(HOME)]), option(["EU", "the EU (any country)"]), option(["EUROPE", "Europe (any country)"]), group("Europe", L.europe), group("Elsewhere", L.elsewhere))
+    land.addEventListener("change", () => { keep({[WANT]: land.value}); aim(land.value) })
+    pick.append(land)
     const modes = el("div", "unclescan-modes"), always = el("label", "unclescan-always"), box = el("input"), track = el("div", "unclescan-track")
-    for (const [id, name, does] of MODES) {
+    for (const id of Object.keys(MODES)) {
       const b = button("unclescan-mode", "", () => choose(id))
       b.dataset.mode = id
-      b.append(el("b", null, name), el("span", null, does))
+      b.append(el("b"), el("span"))
       modes.append(b)
     }
     track.append(el("i"))
     box.type = "checkbox"
     box.addEventListener("change", () => setAuto(box.checked))
     always.append(box, el("span", null, "Do this on every search"))
-    side.append(el("div", "unclescan-name", "\u{1F1FA}\u{1F1F8} Uncle Scan"), modes, el("div", "unclescan-stats"), track,
+    side.append(el("div", "unclescan-name"), pick, modes, el("div", "unclescan-stats"), track,
       button("unclescan-go", "", once(() => running ? stop("", false) : checkAll(true))), el("div", "unclescan-note"), el("ul", "unclescan-tally"),
       always, el("a", "unclescan-more"), el("div", "unclescan-fine", RISK))
     const move = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (side.isConnected) place() }) }
@@ -462,9 +495,14 @@
   function drawSide(n) {
     if (!side) build()
     const part = cls => side.querySelector(".unclescan-" + cls)
+    put(part("name"), L.flag(want) + " " + NAME)
+    const land = part("pick").querySelector("select")
+    if (land.value != want) land.value = want
     for (const b of side.querySelectorAll(".unclescan-mode")) {
+      const [name, does] = MODES[b.dataset.mode]()
       b.classList.toggle("unclescan-on", b.dataset.mode == mode)
-      if (b.dataset.mode == "all") put(b.lastChild, n.hidden ? n.hidden + " hidden now" : "hides nothing")
+      put(b.firstChild, name)
+      put(b.lastChild, b.dataset.mode == "all" && n.hidden ? n.hidden + " hidden now" : does)
     }
     const asking = n.sellers.size, left = n.unread + n.failed
     put(part("stats"), n.busy ? "Checking: " + (n.all - n.busy) + " of " + n.all + " done" :
@@ -484,7 +522,7 @@
       list.replaceChildren(...says.map(s => { const li = el("li", "unclescan-k-" + s.kind); li.append(el("b", null, s.count), el("span", null, s.says)); return li }))
     }
     part("always").querySelector("input").checked = auto
-    const more = searchUsa()
+    const more = searchMade()
     part("more").hidden = !more
     if (more && part("more").href != more.href) { part("more").href = more.href; put(part("more"), more.text) }
     place()
@@ -495,7 +533,7 @@
   function drawEmpty(n) {
     const first = n.all && n.hidden == n.all ? document.querySelector(X.JUDGED) : null
     if (!first) { if (empty) { empty.remove(); empty = null } return }
-    const more = searchUsa(), sig = [mode, n.all, more && more.href].join("|")
+    const more = searchMade(), sig = [mode, want, n.all, more && more.href].join("|")
     if (empty && empty.__sig == sig && empty.isConnected) return
     if (empty) empty.remove()
     empty = el("div", "unclescan-empty")
@@ -504,7 +542,7 @@
     const ways = el("div", "unclescan-ways")
     ways.append(button("unclescan-way", n.all == 1 ? "Show it with its label" : "Show all " + n.all + " with their labels", () => choose("all")))
     if (more) { const a = el("a", "unclescan-way", more.text); a.href = more.href; ways.append(a) }
-    empty.append(el("b", null, (n.all == 1 ? "The one item here does not say" : "None of these " + n.all + " items says") + " made in USA" + (mode == "lenient" ? ", not even in part" : "") + "."), ways)
+    empty.append(el("b", null, (n.all == 1 ? "The one item here does not say" : "None of these " + n.all + " items says") + " " + O.made(want) + (mode == "lenient" ? ", not even in part" : "") + "."), ways)
     ;(first.closest(".s-main-slot, .s-result-list") || first.parentElement).before(empty)
   }
 
@@ -520,11 +558,11 @@
     try { result = await examine(p, auto) } catch (err) {
       if (err instanceof Blocked && auto) { auto = false; keep({auto}) }
       result = await examine(p, false)
-      result.findings.push({tier: "info", field: "seller", quote: p.sellerShown || "", note: "could not read the seller's page: " + err.message})
+      result.findings.push({say: "info", field: "seller", quote: p.sellerShown || "", note: "could not read the seller's page: " + err.message})
     }
     if (panelFor != sig) return
     const rec = record(p.asin, p, result)
-    if (p.asin) save("p:" + p.asin, rec)
+    if (p.asin) save(PAGE + p.asin, rec)
     drawPanel(p, rec)
   }
 
@@ -533,7 +571,7 @@
     panel = el("div", "unclescan-panel unclescan-v-" + rec.verdict)
     panel.id = "unclescan-panel"
     const head = el("div", "unclescan-head")
-    head.append(el("span", "unclescan-verdict", rec.mark + " " + rec.label), el("span", "unclescan-name", "Uncle Scan"))
+    head.append(el("span", "unclescan-verdict", rec.mark + " " + rec.label), el("span", "unclescan-name", NAME))
     panel.append(head)
     if (rec.why) panel.append(el("div", "unclescan-why", rec.why))
     panel.append(lines(rec))
@@ -541,10 +579,10 @@
     const link = (text, href, title) => links.append(away(text, href, title))
     if (p.sellerId && !rec.sellerRead) link("Where is the seller registered? \u2192", "/sp?seller=" + encodeURIComponent(p.sellerId),
       "Opens the seller's page. Uncle Scan reads the business address there and this box updates.")
-    if (p.brand) links.append(records(p.brand))
-    link("FTC Made in USA cases \u2197", "https://www.ftc.gov/news-events/topics/tools-consumers/made-usa", "Brands the FTC caught lying about it")
+    if (HOME == "US" && p.brand) links.append(records(p.brand))
+    if (want == "US") link("FTC Made in USA cases \u2197", "https://www.ftc.gov/news-events/topics/tools-consumers/made-usa", "Brands the FTC caught lying about it")
     const short = (p.title || "").replace(/[,|(\[].*$/, "").split(/\s+/).slice(0, 6).join(" ")
-    if (short) { const next = new URL("/s", location.origin); next.searchParams.set("k", short + " made in usa"); link("Look for US-made ones \u2192", next.href) }
+    if (short) link("Look for ones " + O.made(want) + " \u2192", search(short).href)
     panel.append(links, el("div", "unclescan-fine", "Reads what the seller wrote and where the seller is registered. It cannot see the factory."))
     const anchor = document.querySelector("#title_feature_div, #titleSection, #title")
     if (anchor) anchor.after(panel)
@@ -559,21 +597,21 @@
     const s = X.seller(document)
     if (!s) return
     sellerNoted = id
-    save("s:" + id, {at: Date.now(), name: s.name, country: s.country})
+    save(SELLER + id, {at: Date.now(), name: s.name, country: s.country})
     const box = document.querySelector("#page-section-detail-seller-info")
     const old = document.querySelector("#unclescan-seller")
     if (old) old.remove()
-    const us = s.country == "US"
-    const note = el("div", "unclescan-panel unclescan-v-" + (s.country ? (us ? "usa" : "foreign") : "unstated"),
-      s.country ? "Uncle Scan noted: this seller's business is registered in " + O.land(s.country) + (us ? "" : ". A listing of theirs that says \u201Cmade in USA\u201D will be marked \u201CSays USA, but\u2026\u201D")
-        : "Uncle Scan found no business address on this page.")
+    const near = s.country && J.see({say: "seller", at: s.country}).tier == "info"
+    const note = el("div", "unclescan-panel unclescan-v-" + (s.country ? (near ? "made" : "foreign") : "unstated"),
+      s.country ? NAME + " noted: this seller's business is registered in " + L.where(s.country) + (near ? "" : ". A listing of theirs that says \u201C" + O.made(want) + "\u201D will be marked \u201CSays " + L.name(want) + ", but\u2026\u201D")
+        : NAME + " found no business address on this page.")
     note.id = "unclescan-seller"
     if (box) box.before(note)
   }
 
   // =================== start, and keep up with a page that changes under us ===================
   const onListing = () => /\/(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/.test(location.pathname)
-  const onSeller = () => /^\/sp\b|\/seller\/at-a-glance/.test(location.pathname)
+  const onSeller = () => /^(?:\/-\/\w+)?\/sp\b|\/seller\/at-a-glance/.test(location.pathname)
   let timer = 0
   // At most four times a second, however busy the page; a wait that restarted at every change might never end.
   function look() {
@@ -586,9 +624,10 @@
     }, 250)
   }
 
-  load(["mode", "auto"]).then(kept => {
+  load(["mode", "auto", WANT]).then(kept => {
+    if (L.known(kept[WANT])) aim(kept[WANT])
     auto = kept.auto === true
-    if (auto) mode = MODES.some(m => m[0] == kept.mode) ? kept.mode : "strict"
+    if (auto) mode = MODES[kept.mode] ? kept.mode : "strict"
     look()
     new MutationObserver(look).observe(document.body, {childList: true, subtree: true})
     document.addEventListener("visibilitychange", () => { if (!document.hidden) pump() })
@@ -600,17 +639,18 @@
           if (items.size) auto ? (mode == "all" ? choose("strict") : checkAll(true)) : stop("", false)
           if (auto && shownProduct) listing(true).catch(() => {})
         }
+        if (changes[WANT] && (changes[WANT].newValue || HOME) != want) aim(changes[WANT].newValue || HOME)
         let touched = false
         for (const key of Object.keys(changes)) {
           // a listing he has just opened in another tab: its result here now carries the full reading
-          if (key.startsWith("p:")) {
-            const item = items.get(key.slice(2)), rec = changes[key].newValue
+          if (key.startsWith(PAGE)) {
+            const item = items.get(key.slice(PAGE.length)), rec = changes[key].newValue
             if (item && goodListing(rec)) { item.rec = recall(rec); item.state = "read"; touched = true }
             if (item && !rec) { item.rec = null; item.state = "title"; item.seller = null; item.asked = false; touched = true }
           }
           // a seller just looked up: what is theirs in this tab is judged again
-          if (key.startsWith("s:") && changes[key].newValue) { settle(key.slice(2), changes[key].newValue); touched = true }
-          if (key.startsWith("s:") && shownProduct && shownProduct.sellerId == key.slice(2) && changes[key].newValue) listing(true).catch(() => {})
+          if (key.startsWith(SELLER) && changes[key].newValue) { settle(key.slice(2), changes[key].newValue); touched = true }
+          if (key.startsWith(SELLER) && shownProduct && shownProduct.sellerId == key.slice(2) && changes[key].newValue) listing(true).catch(() => {})
         }
         if (touched) paint()
       })
